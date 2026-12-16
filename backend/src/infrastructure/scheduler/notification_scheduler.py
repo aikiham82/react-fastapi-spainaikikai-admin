@@ -106,18 +106,18 @@ def create_notification_scheduler():
     from src.infrastructure.web.dependencies import (
         get_license_repository,
         get_member_repository,
+        get_user_repository,
+        get_club_repository,
         get_email_service,
     )
     from src.application.use_cases.notification import SendLicenseExpirationNotificationsUseCase
 
-    license_repo = get_license_repository()
-    member_repo = get_member_repository()
-    email_service = get_email_service()
-
     notification_use_case = SendLicenseExpirationNotificationsUseCase(
-        license_repository=license_repo,
-        member_repository=member_repo,
-        email_service=email_service,
+        license_repository=get_license_repository(),
+        member_repository=get_member_repository(),
+        user_repository=get_user_repository(),
+        club_repository=get_club_repository(),
+        email_service=get_email_service(),
     )
 
     run_hour = int(os.getenv("NOTIFICATION_HOUR", "8"))

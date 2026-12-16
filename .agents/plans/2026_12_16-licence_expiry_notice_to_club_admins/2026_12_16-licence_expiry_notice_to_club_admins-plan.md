@@ -10,9 +10,14 @@ created_by:
     version: "5.5"
     reasoning_effort: "low"
 
-implemented_by: []
-last_implementation_at: null
-has_completed_all_phases: false
+implemented_by:
+  - tool: "Claude Code"
+    model:
+      name: "Claude Opus"
+      version: "5.5"
+      reasoning_effort: "low"
+last_implementation_at: "2026-12-16T13:25:00Z"
+has_completed_all_phases: true
 ---
 
 # Licence expiry notice goes to club admins
@@ -49,10 +54,10 @@ Decisions (user, 2026-12-16): one email per club per notice day; a club with no 
 
 ## Phase 1: one digest per club to its admins
 
-- [ ] Rewrite the test suite with the matrix rows (RED).
-- [ ] Group expiring, renewable licences by the member's club; skip deregistered members and members with a later licence.
-- [ ] Resolve recipients: active accounts linked to admin members of the club; fall back to the active super admin.
-- [ ] Render the club digest with HTML-escaped names; drop `LicenseType.KYU` from the copy.
-- [ ] Wire `user_repository` and `club_repository` in the scheduler.
-- [ ] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
+- [x] Rewrite the test suite with the matrix rows (RED).
+- [x] Group expiring, renewable licences by the member's club; skip deregistered members and members with a later licence.
+- [x] Resolve recipients: active accounts linked to admin members of the club; fall back to the active super admin.
+- [x] Render the club digest with HTML-escaped names; drop `LicenseType.KYU` from the copy.
+- [x] Wire `user_repository` and `club_repository` in the scheduler.
+- [x] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
