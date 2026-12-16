@@ -86,6 +86,7 @@ docs/
 │   ├── club-account-placeholders-are-legacy.md
 │   ├── data-model.md
 │   ├── invoice-creation.md
+│   ├── licence-notices-go-to-club-admins.md
 │   ├── member-join-date.md
 │   ├── payment-cycles.md
 │   ├── payments-never-guess-paid-state.md
