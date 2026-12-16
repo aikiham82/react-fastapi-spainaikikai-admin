@@ -135,7 +135,7 @@ class SendLicenseExpirationNotificationsUseCase:
             and member.status == MemberStatus.ACTIVE
         ]
         if admins and club_id:
-            return admins
+            return list(dict.fromkeys(admins))
         return [user.email for user in users if user.is_active and user.global_role == GlobalRole.SUPER_ADMIN]
 
     def _subject(self, club_name: str, count: int, days_before: int) -> str:
