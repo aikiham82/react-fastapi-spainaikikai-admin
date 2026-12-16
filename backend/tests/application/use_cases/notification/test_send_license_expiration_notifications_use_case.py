@@ -54,7 +54,7 @@ def _use_case(licenses, members, users, clubs=(CLUB,)):
     user_repository = AsyncMock()
     user_repository.find_all.return_value = list(users)
     club_repository = AsyncMock()
-    club_repository.find_by_ids.return_value = list(clubs)
+    club_repository.find_all.return_value = list(clubs)
     email_service = AsyncMock()
     use_case = SendLicenseExpirationNotificationsUseCase(
         license_repository, member_repository, user_repository, club_repository, email_service
@@ -156,6 +156,37 @@ class TestSendLicenseExpirationNotificationsUseCase:
         [email] = _sent(email_service)
         assert email.to == ["super@example.com"]
         assert "Dojo Example" in email.subject
+
+    async def test_a_later_licence_that_is_not_active_is_not_a_renewal(self):
+        revoked = _license(
+            "m1", expiration_date=IN_SEVEN_DAYS + timedelta(days=365),
+            status=LicenseStatus.REVOKED, license_id="lic-revoked",
+        )
+        members = [_member("m1"), _member("admin", role=ClubRole.ADMIN)]
+        use_case, email_service = _use_case([_license("m1"), revoked], members, [_user("u-admin", "admin")])
+
+        result = await use_case.execute()
+
+        assert result["notifications_sent"] == 1
+
+    async def test_a_deregistered_admin_is_not_a_recipient(self):
+        members = [_member("m1"), _member("former", role=ClubRole.ADMIN, status=MemberStatus.INACTIVE)]
+        use_case, email_service = _use_case([_license("m1")], members, [_user("u-former", "former"), SUPER_ADMIN])
+
+        await use_case.execute()
+
+        [email] = _sent(email_service)
+        assert email.to == ["super@example.com"]
+
+    async def test_an_undelivered_digest_is_a_failure_not_a_send(self):
+        members = [_member("m1"), _member("admin", role=ClubRole.ADMIN)]
+        use_case, email_service = _use_case([_license("m1")], members, [_user("u-admin", "admin")])
+        email_service.send_email.return_value = False
+
+        result = await use_case.execute()
+
+        assert result["notifications_sent"] == 0
+        assert len(result["errors"]) == 1
 
     async def test_escapes_names_in_the_digest(self):
         members = [

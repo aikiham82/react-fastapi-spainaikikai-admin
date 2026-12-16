@@ -51,13 +51,11 @@ class SendLicenseExpirationNotificationsUseCase:
         licenses = await self.license_repository.find_all()
         members = {m.id: m for m in await self.member_repository.find_all()}
         users = await self.user_repository.find_all()
+        club_names = {club.id: club.name for club in await self.club_repository.find_all()}
         today = datetime.utcnow().date()
 
         for days_before in self.notification_days:
             by_club = self._expiring_by_club(licenses, members, today + timedelta(days=days_before))
-            if not by_club:
-                continue
-            club_names = await self._club_names(list(by_club))
             for club_id, club_licenses in by_club.items():
                 await self._notify_club(
                     results, club_id, club_names.get(club_id, NO_CLUB),
@@ -75,7 +73,7 @@ class SendLicenseExpirationNotificationsUseCase:
     ) -> Dict[Optional[str], List[License]]:
         latest_expiry: Dict[str, datetime] = {}
         for license in licenses:
-            if license.expiration_date and license.member_id:
+            if license.expiration_date and license.member_id and license.status == LicenseStatus.ACTIVE:
                 current = latest_expiry.get(license.member_id)
                 if current is None or license.expiration_date > current:
                     latest_expiry[license.member_id] = license.expiration_date
@@ -94,10 +92,6 @@ class SendLicenseExpirationNotificationsUseCase:
                 by_club[member.club_id].append(license)
         return by_club
 
-    async def _club_names(self, club_ids: List[Optional[str]]) -> Dict[str, str]:
-        clubs = await self.club_repository.find_by_ids([c for c in club_ids if c])
-        return {club.id: club.name for club in clubs}
-
     async def _notify_club(
         self, results: dict, club_id: Optional[str], club_name: str,
         club_licenses: List[License], members: Dict[str, Member], users: List[User], days_before: int,
@@ -111,11 +105,13 @@ class SendLicenseExpirationNotificationsUseCase:
             results["details"].append({**detail, "status": "failed", "error": "no recipient"})
             return
         try:
-            await self.email_service.send_email(EmailMessage(
+            delivered = await self.email_service.send_email(EmailMessage(
                 to=recipients,
                 subject=self._subject(club_name, len(club_licenses), days_before),
                 body_html=self._body(club_name, club_licenses, members, days_before),
             ))
+            if not delivered:
+                raise RuntimeError("email service did not deliver it")
         except Exception as e:
             error_msg = f"Failed to send expiration digest for club {club_id}: {e}"
             logger.error(error_msg)
@@ -136,6 +132,7 @@ class SendLicenseExpirationNotificationsUseCase:
             and (member := members.get(user.member_id))
             and member.club_id == club_id
             and member.club_role == ClubRole.ADMIN
+            and member.status == MemberStatus.ACTIVE
         ]
         if admins and club_id:
             return admins
