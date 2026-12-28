@@ -10,9 +10,14 @@ created_by:
     version: "5.6"
     reasoning_effort: "low"
 
-implemented_by: []
-last_implementation_at: null
-has_completed_all_phases: false
+implemented_by:
+  - tool: "Claude Code"
+    model:
+      name: "Claude Opus"
+      version: "5.6"
+      reasoning_effort: "low"
+last_implementation_at: "2026-12-28T15:45:00Z"
+has_completed_all_phases: true
 ---
 
 # A club pays the grade licence of a member who holds a title
@@ -82,8 +87,8 @@ In Pagos › Pendientes, a member with a title can be paid **that title (default
 - API (`test_club_admin_licence_must_fit.py`): Dan accepted by card and manually; Dan → Shidoin refused; both refusals; changing a title line to Dan still refused.
 - Frontend: title is the default; choosing Dan updates counts, total and RC; "Marcar todo lo pendiente" keeps the choice; "Renovar" on RC still ticks the title; an unfinished payment with Dan is resumed.
 
-- [ ] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
+- [x] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
 
 Suggested commit: `✨ feat(payments): a club pays the grade licence of a member with a title`
 
@@ -98,10 +103,11 @@ Suggested commit: `✨ feat(payments): a club pays the grade licence of a member
 - Each multi-licence shape in the table ends with one renewed grade and no current title.
 - Running the generation twice changes nothing more.
 - Annulled licences are untouched.
+- A title registered in the same payment as the grade (super admin only) is kept.
 - The status board then proposes `dan`.
 
-- [ ] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
+- [x] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
 
 Suggested commit: `🐛 fix(licenses): paying a grade clears a title held on another licence`
 
