@@ -100,9 +100,12 @@ export const buildChecklistRows = (
 ): ChecklistRow[] => {
   const paid = paidTypesByMember(paidAssignments);
   const rows = members.map((member): ChecklistRow => {
-    const licence = licenceItemOf(member, today);
+    const held = licenceItemOf(member, today);
     const paidTypes = paid.get(member.id) ?? new Set<string>();
-    const licencePaid = LICENCE_ITEMS.some((item) => paidTypes.has(item));
+    const paidLicence =
+      INSTRUCTOR_ITEMS.find((item) => paidTypes.has(item)) ?? LICENCE_ITEMS.find((item) => paidTypes.has(item));
+    const licencePaid = paidLicence !== undefined;
+    const licence = paidLicence ?? held;
     const accidentPaid = paidTypes.has('seguro_accidentes');
     const rcPaid = paidTypes.has('seguro_rc');
     return {
@@ -110,7 +113,7 @@ export const buildChecklistRows = (
       memberName: fullName(member),
       grade: member.license_summary?.grade ? formatGradeEs(member.license_summary.grade) : 'Sin licencia',
       licence,
-      licenceChoices: licenceChoicesOf(member, licence, today),
+      licenceChoices: licenceChoicesOf(member, held, today),
       licencePaid,
       accidentPaid,
       rcPaid,

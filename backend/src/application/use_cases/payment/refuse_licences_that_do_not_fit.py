@@ -6,6 +6,7 @@ from typing import Callable, Iterable, Tuple
 
 from src.application.ports.license_repository import LicenseRepositoryPort
 from src.application.ports.member_payment_repository import MemberPaymentRepositoryPort
+from src.application.use_cases.payment.paid_titles import paid_titles_by_member
 from src.domain.entities.license import (
     GRADE_ITEMS,
     LICENCE_ITEMS,
@@ -17,8 +18,6 @@ from src.domain.entities.member import Member
 from src.domain.entities.member_payment import (
     ITEM_TYPE_TO_MEMBER_PAYMENT_TYPE,
     PAYMENT_TYPE_LABELS,
-    TITLE_PAYMENT_TYPES,
-    MemberPaymentStatus,
 )
 from src.domain.exceptions.payment import InvalidPaymentDataError
 
@@ -76,14 +75,9 @@ async def refuse_new_licences_that_do_not_fit(
         license_repository, members_by_id.values(), lines, payment_year, today, payable_licence_items_for_new_payment
     )
 
-    if not paying_grade:
-        return
-    for paid in await member_payment_repository.find_by_member_ids_year(
-        list(paying_grade), payment_year, status=MemberPaymentStatus.COMPLETED
-    ):
-        if paid.payment_type in TITLE_PAYMENT_TYPES:
-            member = members_by_id[paid.member_id]
-            raise InvalidPaymentDataError(
-                f"{member.get_full_name()} ya tiene pagado "
-                f"{PAYMENT_TYPE_LABELS[paid.payment_type.value]} de {payment_year}"
-            )
+    paid_titles = await paid_titles_by_member(member_payment_repository, paying_grade, payment_year, today)
+    for member_id, paid in paid_titles.items():
+        raise InvalidPaymentDataError(
+            f"{members_by_id[member_id].get_full_name()} ya tiene pagado "
+            f"{PAYMENT_TYPE_LABELS[paid.payment_type.value]} de {paid.payment_year}"
+        )

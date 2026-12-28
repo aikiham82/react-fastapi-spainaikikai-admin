@@ -2,12 +2,14 @@
 
 import logging
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Optional, Set
 
 from src.application.ports.insurance_repository import InsuranceRepositoryPort
 from src.application.ports.license_repository import LicenseRepositoryPort
+from src.application.ports.member_payment_repository import MemberPaymentRepositoryPort
 from src.application.use_cases.insurance.generate_insurance_from_payment_use_case import GenerateInsuranceFromPaymentUseCase
 from src.application.use_cases.license.generate_licenses_from_payment_use_case import GenerateLicensesFromPaymentUseCase
+from src.application.use_cases.payment.paid_titles import paid_titles_by_member
 from src.domain.entities.member_payment import TITLE_PAYMENT_TYPES, MemberPayment, MemberPaymentType
 
 logger = logging.getLogger(__name__)
@@ -27,9 +29,11 @@ class GenerateLicensesAndInsuranceFromPaymentUseCase:
         self,
         license_repository: Optional[LicenseRepositoryPort],
         insurance_repository: Optional[InsuranceRepositoryPort],
+        member_payment_repository: MemberPaymentRepositoryPort,
     ):
         self.license_repository = license_repository
         self.insurance_repository = insurance_repository
+        self.member_payment_repository = member_payment_repository
 
     async def execute(
         self,
@@ -58,8 +62,9 @@ class GenerateLicensesAndInsuranceFromPaymentUseCase:
 
         if license_payments and self.license_repository:
             try:
+                keep_title_of = await self._members_whose_title_is_paid(license_payments, payment_id, payment_year, paid_at)
                 await GenerateLicensesFromPaymentUseCase(self.license_repository).execute(
-                    license_payments, payment_id, payment_year
+                    license_payments, payment_id, payment_year, keep_title_of
                 )
             except Exception:
                 logger.exception("Failed to auto-generate licenses for payment %s", payment_id)
@@ -71,3 +76,14 @@ class GenerateLicensesAndInsuranceFromPaymentUseCase:
                 )
             except Exception:
                 logger.exception("Failed to auto-generate insurance for payment %s", payment_id)
+
+    async def _members_whose_title_is_paid(
+        self, license_payments: List[MemberPayment], payment_id: str, payment_year: int, paid_at: datetime
+    ) -> Set[str]:
+        """The money is already in, so a grade paid on top of a paid title is reported for a manual refund."""
+        paying_grade = {mp.member_id for mp in license_payments if mp.payment_type not in TITLE_PAYMENT_TYPES}
+        paid_titles = await paid_titles_by_member(self.member_payment_repository, paying_grade, payment_year, paid_at)
+        paid_apart = [member_id for member_id, title in paid_titles.items() if title.payment_id != payment_id]
+        if paid_apart:
+            logger.error("Payment %s charged a grade to members with a paid title, review by hand: %s", payment_id, paid_apart)
+        return set(paid_titles)

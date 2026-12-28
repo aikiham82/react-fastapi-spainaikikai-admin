@@ -1022,3 +1022,22 @@ class TestAMemberWithSeveralLicencesPayingTheirGrade:
 
         assert title_among(current_licences(list(stored_licences.values()))) == SHIDOIN
         assert {l.expiration_date.year for l in stored_licences.values()} == {2027}
+
+    async def test_the_annulled_title_does_not_speak_again_when_the_grade_expires(self, mock_license_repository, stored_licences):
+        stored_licences.update({"grade": _dan("grade"), "title": _dan("title", "Shidoin", SHIDOIN)})
+
+        await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([_dan_payment()], "payment-dan", 2027)
+        stored_licences["grade"].status = LicenseStatus.EXPIRED
+
+        assert title_among(current_licences(list(stored_licences.values()))) == InstructorCategory.NONE
+
+    async def test_an_expired_title_the_payer_was_not_shown_is_left_alone(self, mock_license_repository, stored_licences):
+        stored_licences.update({
+            "grade": _dan("grade"),
+            "title": _dan("title", "Shidoin", SHIDOIN, datetime(2025, 12, 31), LicenseStatus.EXPIRED),
+        })
+
+        await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([_dan_payment()], "payment-dan", 2027)
+
+        assert [call.args[0].id for call in mock_license_repository.update.call_args_list] == ["grade"]
+        assert (stored_licences["title"].status, stored_licences["title"].instructor_category) == (LicenseStatus.EXPIRED, SHIDOIN)

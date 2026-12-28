@@ -25,6 +25,7 @@ def mock_repos():
     return {
         "license_repository": MagicMock(),
         "insurance_repository": MagicMock(),
+        "member_payment_repository": AsyncMock(**{"find_by_member_ids_year.return_value": []}),
     }
 
 
@@ -35,6 +36,7 @@ def _build_use_case(mock_repos):
     return GenerateLicensesAndInsuranceFromPaymentUseCase(
         license_repository=mock_repos["license_repository"],
         insurance_repository=mock_repos["insurance_repository"],
+        member_payment_repository=mock_repos["member_payment_repository"],
     )
 
 
@@ -292,4 +294,4 @@ class TestGenerationBoundaries:
             )
 
         MockLicUC.assert_called_once_with(mock_repos["license_repository"])
-        assert MockLicUC.return_value.execute.call_args[0][1:] == ("pay1", 2026)
+        assert MockLicUC.return_value.execute.call_args[0][1:3] == ("pay1", 2026)

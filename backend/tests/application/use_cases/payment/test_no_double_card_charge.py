@@ -12,6 +12,10 @@ from src.application.use_cases.payment.initiate_annual_payment_use_case import (
     InitiateAnnualPaymentUseCase,
     MemberAssignment,
 )
+from src.application.use_cases.payment.generate_licenses_and_insurance_from_payment_use_case import (
+    GenerateLicensesAndInsuranceFromPaymentUseCase,
+)
+from src.domain.entities.license import InstructorCategory, License, LicenseType, TechnicalGrade
 from src.domain.entities.member_payment import MemberPayment, MemberPaymentStatus, MemberPaymentType
 from src.domain.entities.payment import Payment, PaymentStatus, PaymentType
 
@@ -50,7 +54,7 @@ def initiate_use_case(in_flight):
 
 
 async def start(use_case, item="kyu", member_id="member-1", year=2027, club_fee=False):
-    count = {"kyu": "kyu_count", "dan": "dan_count", "seguro_rc": "seguro_rc_count"}[item]
+    count = {"kyu": "kyu_count", "dan": "dan_count", "shidoin": "shidoin_count", "seguro_rc": "seguro_rc_count"}[item]
     return await use_case.execute(
         payer_name="Example Club", club_id="club-1", payment_year=year, include_club_fee=club_fee,
         member_assignments=[MemberAssignment(member_id, "Bea Example", [item])], **{count: 1},
@@ -77,6 +81,16 @@ async def test_anything_else_goes_on(item, member_id, year):
     await start(use_case, item, member_id, year)
 
     payments.create.assert_awaited_once()
+
+
+@pytest.mark.parametrize(("in_flight", "item"), [("shidoin", "dan"), ("dan", "shidoin")])
+async def test_a_title_and_a_grade_of_the_same_year_are_one_licence(in_flight, item):
+    use_case, payments = initiate_use_case([payment_in_flight([in_flight])])
+
+    with pytest.raises(ValueError, match="Ya hay un pago con tarjeta en curso para Bea Example"):
+        await start(use_case, item)
+
+    payments.create.assert_not_awaited()
 
 
 async def test_an_insurance_in_flight_counts_whatever_year_the_form_says():
@@ -188,3 +202,33 @@ async def test_a_line_paid_for_another_year_does_not_count():
     created = await use_case._create_member_payments(second_payment(), NOW)
 
     assert len(created) == 2
+
+
+@pytest.mark.parametrize(
+    ("grade_in", "title_in", "kept"), [(1, 0, False), (1, 1, True), (0, 1, True)], ids=["title of last year", "same year", "title of next year"]
+)
+async def test_a_grade_charged_late_never_removes_a_title_paid_for_that_year_or_later(caplog, grade_in, title_in, kept):
+    today = datetime.utcnow()
+    titled = License(
+        id="lic-1", license_number="QA-1", member_id="member-1", license_type=LicenseType.DAN, grade="3º Dan",
+        technical_grade=TechnicalGrade.DAN, instructor_category=InstructorCategory.SHIDOIN, expiration_date=datetime(today.year, 12, 31),
+    )
+    lines = AsyncMock()
+    paid = [completed_line(MemberPaymentType.TITULO_SHIDOIN, year=today.year + title_in)]
+    lines.find_by_member_ids_year.side_effect = lambda ids, year, status=None: [l for l in paid if l.payment_year == year]
+    licences = AsyncMock()
+    licences.find_by_member_id.return_value = [titled]
+    licences.find_active_by_member_year.return_value = None
+    licences.count_by_license_number_prefix.return_value = 0
+    dan = MemberPayment(
+        payment_id="payment-second", member_id="member-1", payment_year=today.year + grade_in, payment_type=MemberPaymentType.LICENCIA_DAN,
+        concept="line", amount=20, status=MemberPaymentStatus.COMPLETED,
+    )
+
+    with caplog.at_level(logging.ERROR):
+        await GenerateLicensesAndInsuranceFromPaymentUseCase(licences, None, lines).execute(
+            [dan], "payment-second", dan.payment_year, today
+        )
+
+    assert licences.update.await_count == (0 if kept else 1)
+    assert any("payment-second" in r.getMessage() and "member-1" in r.getMessage() for r in caplog.records) == kept

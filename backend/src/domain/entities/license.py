@@ -198,8 +198,12 @@ class License:
 
 
 def current_licences(licences: List[License]) -> List[License]:
-    """The licences that speak for a member: the active ones, or all of them when none is active."""
-    return [licence for licence in licences if licence.status == LicenseStatus.ACTIVE] or licences
+    """The licences that speak for a member: the active ones, else the ones not annulled, else all of them."""
+    return (
+        [licence for licence in licences if licence.status == LicenseStatus.ACTIVE]
+        or [licence for licence in licences if licence.status != LicenseStatus.REVOKED]
+        or licences
+    )
 
 
 def grade_licence_among(licences: List[License]) -> Optional[License]:

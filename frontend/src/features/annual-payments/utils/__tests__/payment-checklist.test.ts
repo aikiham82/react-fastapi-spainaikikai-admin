@@ -3,6 +3,7 @@ import type { Member } from '@/features/members/data/schemas/member.schema'
 import {
   buildChecklistRows,
   chooseLicence,
+  pendingInsuranceOf,
   renewalAssignments,
   sanitizeAssignments,
   tickAllPending,
@@ -156,6 +157,19 @@ describe('buildChecklistRows licence', () => {
     const titled = { ...base, license_summary: { ...base.license_summary!, instructor_category: 'shidoin' } } as Member
     const paid = [{ member_id: 'm-1', member_name: 'Nuevo Ejemplo', payment_types: ['shidoin', 'seguro_accidentes'] }]
     expect(buildChecklistRows([titled], paid, today)[0].isUpToDate).toBe(true)
+  })
+
+  it('a paid grade decides whether the RC is covered, not the title held today', () => {
+    const paid = [{ member_id: 'm-1', member_name: 'Nuevo Ejemplo', payment_types: ['dan', 'seguro_accidentes'] }]
+    const [titled] = buildChecklistRows(
+      [{ ...holder('3º Dan', 'dan'), license_summary: { ...holder('3º Dan', 'dan').license_summary!, instructor_category: 'shidoin' } }],
+      paid,
+      today,
+    )
+
+    expect(titled.licence).toBe('dan')
+    expect(titled.isUpToDate).toBe(false)
+    expect(pendingInsuranceOf(titled)).toEqual(['seguro_rc'])
   })
 
   it('a Dan holder keeps no choice', () => {

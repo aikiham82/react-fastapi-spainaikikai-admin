@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
-import { Users } from 'lucide-react'
+import { TriangleAlert, Users } from 'lucide-react'
 import {
   manualPaymentSchema,
   PAYMENT_METHOD_LABELS,
@@ -70,6 +70,9 @@ const MANUAL_PAYMENT_METHODS = (
   ['cash', 'transfer', 'other'] as const
 ).map((key) => ({ value: key, label: PAYMENT_METHOD_LABELS[key] }))
 
+const GRADE_TYPES = ['kyu', 'kyu_infantil', 'dan']
+const TITLE_TYPES = ['fukushidoin', 'shidoin']
+
 const currentYear = new Date().getFullYear()
 const YEAR_OPTIONS = [currentYear - 1, currentYear, currentYear + 1]
 
@@ -102,6 +105,13 @@ export function ManualPaymentModal({
     const clubFeeCharged = includeClubFee || memberTypes.includes('club_fee')
     return items + (clubFeeCharged ? priceOf('club_fee') : 0)
   }, [memberAssignments, includeClubFee, prices])
+
+  const mayLoseTitle =
+    selectedYear >= currentYear &&
+    memberAssignments.some(
+      ({ payment_types }) =>
+        payment_types.some((t) => GRADE_TYPES.includes(t)) && !payment_types.some((t) => TITLE_TYPES.includes(t))
+    )
 
   const onlyMemberId = members.length === 1 ? members[0].id : undefined
   const onlyMemberName = members.length === 1 ? members[0].name : undefined
@@ -365,6 +375,13 @@ export function ManualPaymentModal({
                       })}
                     </div>
                   </div>
+                )}
+
+                {mayLoseTitle && (
+                  <p role="alert" className="flex items-start gap-1.5 text-sm text-warning">
+                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                    Si el socio consta como Shidoin o Fukushidoin, al pagar una licencia de grado dejará de serlo.
+                  </p>
                 )}
 
                 {errors.member_assignments && (

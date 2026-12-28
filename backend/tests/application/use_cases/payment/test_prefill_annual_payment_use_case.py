@@ -997,11 +997,9 @@ async def test_prefill_paid_assignments_ignore_other_years(mock_repos):
     result = await uc.execute("club-1", 2026)
 
     assert result.paid_assignments == []
-    assert member_payment_repo.find_by_member_ids_year.call_args.args[1] == 2026
-    assert (
-        member_payment_repo.find_by_member_ids_year.call_args.kwargs["status"]
-        == MemberPaymentStatus.COMPLETED
-    )
+    calls = member_payment_repo.find_by_member_ids_year.call_args_list
+    assert calls[0].args[1] == 2026
+    assert {call.kwargs["status"] for call in calls} == {MemberPaymentStatus.COMPLETED}
 
 
 def _annual_payment(status, assignments, club_fee=False, payer_name="Club Example"):

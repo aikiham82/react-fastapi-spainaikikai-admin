@@ -248,7 +248,7 @@ class RegisterManualPaymentUseCase:
 
         # 6. Create or renew the licences and insurance paid for
         await GenerateLicensesAndInsuranceFromPaymentUseCase(
-            self.license_repository, self.insurance_repository
+            self.license_repository, self.insurance_repository, self.member_payment_repository
         ).execute(member_payments, parent_payment.id, payment_year, paid_at)
 
         # 7. Generate Invoice (errors are logged but do not abort the operation)

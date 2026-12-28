@@ -50,9 +50,9 @@ THIS_YEAR = datetime.utcnow().year
 COUNT_FIELD = {"kyu": "kyu_count", "dan": "dan_count", "shidoin": "shidoin_count", "fukushidoin": "fukushidoin_count", "seguro_rc": "seguro_rc_count"}
 
 
-def line_of(payment_type: MemberPaymentType, member_id: str = KYU) -> MemberPayment:
+def line_of(payment_type: MemberPaymentType, member_id: str = KYU, year: int = THIS_YEAR) -> MemberPayment:
     return MemberPayment(
-        id="line-1", payment_id="pay-1", member_id=member_id, payment_year=THIS_YEAR, payment_type=payment_type,
+        id="line-1", payment_id="pay-1", member_id=member_id, payment_year=year, payment_type=payment_type,
         concept="line", amount=15, status=MemberPaymentStatus.COMPLETED,
     )
 
@@ -66,7 +66,7 @@ def use_cases():
         line=line_of(MemberPaymentType.LICENCIA_KYU),
         initiate=AsyncMock(**{"execute.return_value": SimpleNamespace(payment_id="pay-1", order_id="o", total_amount=15.0, line_items=[], form_data=form_data)}),
         manual=AsyncMock(**{"execute.return_value": SimpleNamespace(payment=payment, member_payments=[], invoice=None)}),
-        paid_this_year=[],
+        paid=[],
         update_line=AsyncMock(**{"execute.return_value": line_of(MemberPaymentType.LICENCIA_KYU)}),
     )
 
@@ -95,7 +95,9 @@ def client_as(use_cases):
             ),
             get_member_payment_repository: lambda: SimpleNamespace(
                 find_by_id=AsyncMock(return_value=use_cases.line),
-                find_by_member_ids_year=AsyncMock(return_value=use_cases.paid_this_year),
+                find_by_member_ids_year=AsyncMock(
+                    side_effect=lambda ids, year, status=None: [l for l in use_cases.paid if l.payment_year == year]
+                ),
             ),
             get_payment_repository: lambda: SimpleNamespace(find_by_id=AsyncMock(return_value=use_cases.payment)),
         }
@@ -159,12 +161,23 @@ def test_a_club_admin_cannot_pay_a_title_and_a_grade_at_once(client_as, use_case
 
 @PAYING
 def test_a_club_admin_cannot_pay_the_grade_when_the_title_is_already_paid(client_as, use_cases, pay, use_case, ok):
-    use_cases.paid_this_year = [line_of(MemberPaymentType.TITULO_SHIDOIN, INSTRUCTOR)]
+    use_cases.paid = [line_of(MemberPaymentType.TITULO_SHIDOIN, INSTRUCTOR)]
 
     response = pay(client_as(club_admin()), INSTRUCTOR, "dan")
 
     assert response.status_code == 400
     assert response.json()["detail"] == f"Ana Example ya tiene pagado Título Shidoin de {THIS_YEAR}"
+    getattr(use_cases, use_case).execute.assert_not_awaited()
+
+
+@PAYING
+def test_a_club_admin_cannot_pay_the_grade_when_the_title_of_next_year_is_paid(client_as, use_cases, pay, use_case, ok):
+    use_cases.paid = [line_of(MemberPaymentType.TITULO_SHIDOIN, INSTRUCTOR, THIS_YEAR + 1)]
+
+    response = pay(client_as(club_admin()), INSTRUCTOR, "dan")
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == f"Ana Example ya tiene pagado Título Shidoin de {THIS_YEAR + 1}"
     getattr(use_cases, use_case).execute.assert_not_awaited()
 
 
@@ -231,6 +244,16 @@ def test_a_super_admin_keeps_the_amount_they_send_with_a_new_type(client_as, use
     client_as(super_admin()).put("/api/v1/member-payments/line-1", json={"payment_type": "licencia_dan", "amount": 15})
 
     assert use_cases.update_line.execute.await_args.kwargs["amount"] == 15
+
+
+def test_a_club_admin_cannot_turn_a_paid_title_into_a_grade_after_the_title_is_gone(client_as, use_cases):
+    use_cases.line = line_of(MemberPaymentType.TITULO_SHIDOIN, KYU)
+
+    response = client_as(club_admin()).put("/api/v1/member-payments/line-1", json={"payment_type": "licencia_dan"})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Un título pagado no se puede cambiar por una licencia de grado"
+    use_cases.update_line.execute.assert_not_awaited()
 
 
 def test_a_super_admin_can_change_a_line_to_any_licence(client_as):
