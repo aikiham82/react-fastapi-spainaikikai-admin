@@ -87,9 +87,10 @@ class GenerateLicensesFromPaymentUseCase:
             if not attrs:
                 continue
 
+            member_licenses = await self.license_repository.find_by_member_id(mp.member_id)
             pays_a_grade = mp.payment_type not in TITLE_PAYMENT_TYPES
             if pays_a_grade and not past_year and mp.member_id not in paying_a_title:
-                untitled = await self._give_up_titles(mp.member_id, attrs, payment_id, expiration_date)
+                untitled = await self._give_up_titles(member_licenses, attrs, payment_id, expiration_date)
                 if untitled:
                     created_licenses.append(untitled)
                     continue
@@ -109,7 +110,6 @@ class GenerateLicensesFromPaymentUseCase:
                 continue
 
             # Try to find an existing license for this member to renew
-            member_licenses = await self.license_repository.find_by_member_id(mp.member_id)
             renewable = self._find_renewable_license(member_licenses, attrs)
             if not renewable and mp.payment_type == MemberPaymentType.LICENCIA_DAN and not past_year:
                 renewable = self._promote_to_first_dan(member_licenses)
@@ -164,16 +164,13 @@ class GenerateLicensesFromPaymentUseCase:
         return await self.license_repository.update(license)
 
     async def _give_up_titles(
-        self, member_id: str, attrs: dict, payment_id: str, expiration_date: datetime
+        self, licenses: List[License], attrs: dict, payment_id: str, expiration_date: datetime
     ) -> Optional[License]:
         """Paying a grade ends every title the member holds, because an expired title stays active until cleared.
 
         Returns the licence of that grade, renewed, or None when there was no title or no licence of that grade.
         """
-        held = [
-            lic for lic in await self.license_repository.find_by_member_id(member_id)
-            if lic.status != LicenseStatus.REVOKED
-        ]
+        held = [lic for lic in licenses if lic.status != LicenseStatus.REVOKED]
         titled = [lic for lic in held if lic.instructor_category != InstructorCategory.NONE]
         if not titled:
             return None

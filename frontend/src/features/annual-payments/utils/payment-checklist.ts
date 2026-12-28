@@ -46,7 +46,6 @@ export interface ChecklistRow {
   grade: string;
   licence: LicenceItem;
   licenceChoices: readonly LicenceItem[];
-  rcPaidApart: boolean;
   licencePaid: boolean;
   accidentPaid: boolean;
   rcPaid: boolean;
@@ -112,7 +111,6 @@ export const buildChecklistRows = (
       grade: member.license_summary?.grade ? formatGradeEs(member.license_summary.grade) : 'Sin licencia',
       licence,
       licenceChoices: licenceChoicesOf(member, licence, today),
-      rcPaidApart: !licencePaid && rcPaid,
       licencePaid,
       accidentPaid,
       rcPaid,

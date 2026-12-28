@@ -15,7 +15,6 @@ const row = (overrides: Partial<ChecklistRow> = {}): ChecklistRow => ({
   grade: 'Sin licencia',
   licence: 'kyu',
   licenceChoices: ['kyu', 'kyu_infantil', 'dan'],
-  rcPaidApart: false,
   licencePaid: false,
   accidentPaid: false,
   rcPaid: false,

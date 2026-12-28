@@ -49,7 +49,7 @@ async def refuse_licences_that_do_not_fit(
         if item not in payable:
             concept = PAYMENT_TYPE_LABELS[ITEM_TYPE_TO_MEMBER_PAYMENT_TYPE[item].value]
             raise InvalidPaymentDataError(
-                f"{member.first_name} {member.last_name} no puede pagar {concept}: no corresponde a su licencia"
+                f"{member.get_full_name()} no puede pagar {concept}: no corresponde a su licencia"
             )
 
 
@@ -69,7 +69,7 @@ async def refuse_new_licences_that_do_not_fit(
         if item in TITLE_ITEMS and member_id in paying_grade:
             member = members_by_id[member_id]
             raise InvalidPaymentDataError(
-                f"{member.first_name} {member.last_name} no puede pagar a la vez un título y una licencia de grado"
+                f"{member.get_full_name()} no puede pagar a la vez un título y una licencia de grado"
             )
 
     await refuse_licences_that_do_not_fit(
@@ -84,6 +84,6 @@ async def refuse_new_licences_that_do_not_fit(
         if paid.payment_type in TITLE_PAYMENT_TYPES:
             member = members_by_id[paid.member_id]
             raise InvalidPaymentDataError(
-                f"{member.first_name} {member.last_name} ya tiene pagado "
+                f"{member.get_full_name()} ya tiene pagado "
                 f"{PAYMENT_TYPE_LABELS[paid.payment_type.value]} de {payment_year}"
             )
