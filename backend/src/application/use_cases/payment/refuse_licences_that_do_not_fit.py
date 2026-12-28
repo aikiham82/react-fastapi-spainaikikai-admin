@@ -2,12 +2,23 @@
 
 from collections import defaultdict
 from datetime import datetime
-from typing import Iterable, Tuple
+from typing import Callable, Iterable, Tuple
 
 from src.application.ports.license_repository import LicenseRepositoryPort
-from src.domain.entities.license import LICENCE_ITEMS, payable_licence_items_for_year
+from src.application.ports.member_payment_repository import MemberPaymentRepositoryPort
+from src.application.use_cases.payment.paid_titles import paid_titles_by_member
+from src.domain.entities.license import (
+    GRADE_ITEMS,
+    LICENCE_ITEMS,
+    TITLE_ITEMS,
+    payable_licence_items_for_new_payment,
+    payable_licence_items_for_year,
+)
 from src.domain.entities.member import Member
-from src.domain.entities.member_payment import ITEM_TYPE_TO_MEMBER_PAYMENT_TYPE, PAYMENT_TYPE_LABELS
+from src.domain.entities.member_payment import (
+    ITEM_TYPE_TO_MEMBER_PAYMENT_TYPE,
+    PAYMENT_TYPE_LABELS,
+)
 from src.domain.exceptions.payment import InvalidPaymentDataError
 
 
@@ -17,6 +28,7 @@ async def refuse_licences_that_do_not_fit(
     lines: Iterable[Tuple[str, str]],
     payment_year: int,
     today: datetime,
+    payable_items: Callable[..., frozenset] = payable_licence_items_for_year,
 ) -> None:
     """Raise InvalidPaymentDataError for the first (member_id, item_type) the member's licences do not allow."""
     licence_lines = [(member_id, item) for member_id, item in lines if item in LICENCE_ITEMS]
@@ -30,11 +42,42 @@ async def refuse_licences_that_do_not_fit(
 
     for member_id, item in licence_lines:
         member = members_by_id[member_id]
-        payable = payable_licence_items_for_year(
+        payable = payable_items(
             held[member_id], member.birth_date, today, payment_year, identified=bool((member.dni or "").strip())
         )
         if item not in payable:
             concept = PAYMENT_TYPE_LABELS[ITEM_TYPE_TO_MEMBER_PAYMENT_TYPE[item].value]
             raise InvalidPaymentDataError(
-                f"{member.first_name} {member.last_name} no puede pagar {concept}: no corresponde a su licencia"
+                f"{member.get_full_name()} no puede pagar {concept}: no corresponde a su licencia"
             )
+
+
+async def refuse_new_licences_that_do_not_fit(
+    license_repository: LicenseRepositoryPort,
+    member_payment_repository: MemberPaymentRepositoryPort,
+    members: Iterable[Member],
+    lines: Iterable[Tuple[str, str]],
+    payment_year: int,
+    today: datetime,
+) -> None:
+    """Same check for a new payment, where a title may give way to the member's grade but is never paid with it."""
+    lines = list(lines)
+    members_by_id = {member.id: member for member in members}
+    paying_grade = {member_id for member_id, item in lines if item in GRADE_ITEMS}
+    for member_id, item in lines:
+        if item in TITLE_ITEMS and member_id in paying_grade:
+            member = members_by_id[member_id]
+            raise InvalidPaymentDataError(
+                f"{member.get_full_name()} no puede pagar a la vez un título y una licencia de grado"
+            )
+
+    await refuse_licences_that_do_not_fit(
+        license_repository, members_by_id.values(), lines, payment_year, today, payable_licence_items_for_new_payment
+    )
+
+    paid_titles = await paid_titles_by_member(member_payment_repository, paying_grade, payment_year, today)
+    for member_id, paid in paid_titles.items():
+        raise InvalidPaymentDataError(
+            f"{members_by_id[member_id].get_full_name()} ya tiene pagado "
+            f"{PAYMENT_TYPE_LABELS[paid.payment_type.value]} de {paid.payment_year}"
+        )

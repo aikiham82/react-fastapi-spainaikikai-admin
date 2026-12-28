@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from typing import Callable, Optional, List, Dict
 from dataclasses import dataclass
 
+from src.domain.entities.license import GRADE_ITEMS, TITLE_ITEMS
 from src.domain.entities.payment import Payment, PaymentStatus, PaymentType
 from src.domain.entities.member_payment import (
     INSURANCE_PAYMENT_TYPES,
@@ -158,10 +159,15 @@ class InitiateAnnualPaymentUseCase:
             for item in assignment.get("payment_types", [])
             if same_period(item, payment)
         }
+
+        def is_being_paid(member_id: str, item: str) -> bool:
+            other_kind = TITLE_ITEMS if item in GRADE_ITEMS else GRADE_ITEMS if item in TITLE_ITEMS else ()
+            return any((member_id, clashing) in being_paid for clashing in (item, *other_kind))
+
         names = [
             assignment.member_name
             for assignment in member_assignments
-            if any((assignment.member_id, item) in being_paid for item in assignment.payment_types)
+            if any(is_being_paid(assignment.member_id, item) for item in assignment.payment_types)
         ]
         if include_club_fee and any(
             line.get("item_type") == "club_fee"

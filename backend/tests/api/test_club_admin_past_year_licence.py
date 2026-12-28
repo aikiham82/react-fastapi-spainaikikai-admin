@@ -79,7 +79,10 @@ def client(stored):
             find_by_club_id=AsyncMock(return_value=MEMBERS),
             find_by_id=AsyncMock(side_effect={m.id: m for m in MEMBERS}.get),
         ),
-        get_member_payment_repository: lambda: SimpleNamespace(find_by_id=AsyncMock(side_effect=lambda _: stored.line)),
+        get_member_payment_repository: lambda: SimpleNamespace(
+            find_by_id=AsyncMock(side_effect=lambda _: stored.line),
+            find_by_member_ids_year=AsyncMock(return_value=[]),
+        ),
         get_payment_repository: lambda: SimpleNamespace(find_by_id=AsyncMock(return_value=payment)),
     }
     return TestClient(app)

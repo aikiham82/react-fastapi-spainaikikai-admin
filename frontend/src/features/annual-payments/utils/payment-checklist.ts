@@ -46,8 +46,6 @@ export interface ChecklistRow {
   grade: string;
   licence: LicenceItem;
   licenceChoices: readonly LicenceItem[];
-  offersRc: boolean;
-  rcPaidApart: boolean;
   licencePaid: boolean;
   accidentPaid: boolean;
   rcPaid: boolean;
@@ -68,18 +66,22 @@ const ageOn = (birthDate: string | undefined, today: Date): number | null => {
   return age;
 };
 
-const licenceItemOf = (member: Member, today: Date = new Date()): LicenceItem => {
+const gradeItemOf = (member: Member, today: Date): LicenceItem => {
   const summary = member.license_summary;
-  const instructor = summary?.instructor_category;
-  if (instructor === 'fukushidoin' || instructor === 'shidoin') return instructor;
   if (summary?.technical_grade === 'dan') return 'dan';
   const age = ageOn(member.birth_date, today);
   if (age !== null) return age <= CHILD_MAX_AGE ? 'kyu_infantil' : 'kyu';
   return summary?.grade?.toLowerCase().includes('infantil') ? 'kyu_infantil' : 'kyu';
 };
 
-const licenceChoicesOf = (member: Member, licence: LicenceItem): readonly LicenceItem[] => {
+const licenceItemOf = (member: Member, today: Date): LicenceItem => {
+  const instructor = member.license_summary?.instructor_category;
+  return instructor === 'fukushidoin' || instructor === 'shidoin' ? instructor : gradeItemOf(member, today);
+};
+
+const licenceChoicesOf = (member: Member, licence: LicenceItem, today: Date): readonly LicenceItem[] => {
   if (!member.license_summary) return member.dni?.trim() ? LICENCE_ITEMS : GRADE_ITEMS;
+  if (isInstructor(licence)) return [licence, gradeItemOf(member, today)];
   if (licence === 'kyu' || licence === 'kyu_infantil') return [licence, 'dan'];
   return [];
 };
@@ -98,24 +100,24 @@ export const buildChecklistRows = (
 ): ChecklistRow[] => {
   const paid = paidTypesByMember(paidAssignments);
   const rows = members.map((member): ChecklistRow => {
-    const licence = licenceItemOf(member, today);
+    const held = licenceItemOf(member, today);
     const paidTypes = paid.get(member.id) ?? new Set<string>();
-    const offersRc = !isInstructor(licence);
-    const licencePaid = LICENCE_ITEMS.some((item) => paidTypes.has(item));
+    const paidLicence =
+      INSTRUCTOR_ITEMS.find((item) => paidTypes.has(item)) ?? LICENCE_ITEMS.find((item) => paidTypes.has(item));
+    const licencePaid = paidLicence !== undefined;
+    const licence = paidLicence ?? held;
     const accidentPaid = paidTypes.has('seguro_accidentes');
-    const rcPaid = !offersRc || paidTypes.has('seguro_rc');
+    const rcPaid = paidTypes.has('seguro_rc');
     return {
       memberId: member.id,
       memberName: fullName(member),
       grade: member.license_summary?.grade ? formatGradeEs(member.license_summary.grade) : 'Sin licencia',
       licence,
-      licenceChoices: licenceChoicesOf(member, licence),
-      offersRc,
-      rcPaidApart: !licencePaid && paidTypes.has('seguro_rc'),
+      licenceChoices: licenceChoicesOf(member, held, today),
       licencePaid,
       accidentPaid,
       rcPaid,
-      isUpToDate: licencePaid && accidentPaid && rcPaid,
+      isUpToDate: licencePaid && accidentPaid && (rcPaid || isInstructor(licence)),
     };
   });
   return [
@@ -126,7 +128,7 @@ export const buildChecklistRows = (
 
 export const pendingInsuranceOf = (row: ChecklistRow, licence: LicenceItem = row.licence): InsuranceItem[] => [
   ...(row.accidentPaid ? [] : (['seguro_accidentes'] as const)),
-  ...(row.offersRc && !row.rcPaid && !isInstructor(licence) ? (['seguro_rc'] as const) : []),
+  ...(!row.rcPaid && !isInstructor(licence) ? (['seguro_rc'] as const) : []),
 ];
 
 const pendingItemsOf = (row: ChecklistRow, licence: LicenceItem = row.licence): MemberItem[] => [

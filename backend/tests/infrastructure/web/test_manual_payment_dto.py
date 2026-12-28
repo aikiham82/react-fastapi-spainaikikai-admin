@@ -1,5 +1,7 @@
 """Tests for manual payment DTOs and PaymentMapper.to_response_dto with payment_method."""
 
+from datetime import datetime
+
 import pytest
 from pydantic import ValidationError
 
@@ -167,14 +169,14 @@ class TestManualPaymentRequest:
         assert "payment_year" in str(exc_info.value).lower() or "1900" in str(exc_info.value)
 
     def test_payment_year_too_high_is_rejected(self):
-        """payment_year above 2100 must be rejected."""
+        """A year after the next one must be rejected: a title paid for it would be out of sight."""
         from src.infrastructure.web.dto.manual_payment_dto import ManualPaymentRequest
 
         payload = self._valid_payload()
-        payload["payment_year"] = 2101
+        payload["payment_year"] = datetime.utcnow().year + 2
         with pytest.raises(ValidationError) as exc_info:
             ManualPaymentRequest(**payload)
-        assert "payment_year" in str(exc_info.value).lower() or "2100" in str(exc_info.value)
+        assert "payment_year" in str(exc_info.value).lower()
 
     def test_payment_year_boundary_1900_is_accepted(self):
         """payment_year=1900 is at the lower boundary and must be accepted."""
@@ -185,14 +187,14 @@ class TestManualPaymentRequest:
         req = ManualPaymentRequest(**payload)
         assert req.payment_year == 1900
 
-    def test_payment_year_boundary_2100_is_accepted(self):
-        """payment_year=2100 is at the upper boundary and must be accepted."""
+    def test_next_year_is_accepted(self):
+        """Next year is at the upper boundary and must be accepted."""
         from src.infrastructure.web.dto.manual_payment_dto import ManualPaymentRequest
 
         payload = self._valid_payload()
-        payload["payment_year"] = 2100
+        payload["payment_year"] = datetime.utcnow().year + 1
         req = ManualPaymentRequest(**payload)
-        assert req.payment_year == 2100
+        assert req.payment_year == datetime.utcnow().year + 1
 
     def test_empty_payer_name_is_rejected(self):
         """Empty payer_name must be rejected."""

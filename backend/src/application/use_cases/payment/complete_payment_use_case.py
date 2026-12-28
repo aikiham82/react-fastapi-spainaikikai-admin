@@ -109,7 +109,7 @@ class CompletePaymentUseCase:
 
             # Auto-generate licenses and insurance from member payments
             await GenerateLicensesAndInsuranceFromPaymentUseCase(
-                self.license_repository, self.insurance_repository
+                self.license_repository, self.insurance_repository, self.member_payment_repository
             ).execute(member_payments, payment.id, payment.payment_year, paid_at)
 
         # Update payment status BEFORE invoice/email so it's always persisted

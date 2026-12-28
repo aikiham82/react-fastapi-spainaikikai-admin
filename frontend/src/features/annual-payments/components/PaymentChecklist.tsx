@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Building2, ShieldCheck } from 'lucide-react';
+import { Building2, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Avatar, BeltBadge, IconTile, TickChip } from '@/components/ui/graphic';
 import { cn } from '@/lib/utils';
 import { formatCurrency } from '@/core/utils/format';
+import { formatInstructorCategory } from '@/features/members/utils/member-badges';
 import { useAnnualPaymentContext } from '../hooks/useAnnualPaymentContext';
 import type { AnnualPaymentPrices } from '../data/schemas/annual-payment.schema';
 import {
@@ -70,7 +71,7 @@ const MemberHeading = ({ row, children }: { row: ChecklistRow; children?: ReactN
   <div className="flex items-start gap-3">
     <Avatar name={row.memberName} size="md" />
     <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-      <p className="break-words text-[15px] font-semibold text-foreground">{row.memberName}</p>
+      <p className="max-w-full break-words text-[15px] font-semibold text-foreground">{row.memberName}</p>
       <BeltBadge grade={row.grade} />
     </div>
     {children}
@@ -82,6 +83,8 @@ const MemberRow = ({ row }: { row: ChecklistRow }) => {
   const ticked = tickedItemsOf(formData.member_assignments, row.memberId);
   const licence = tickedLicenceOf(ticked, row);
   const insurance = pendingInsuranceOf(row, licence);
+  const losesTitle =
+    isInstructor(row.licence) && !isInstructor(licence) && formData.payment_year >= new Date().getFullYear();
 
   if (row.isUpToDate) {
     return (
@@ -126,7 +129,16 @@ const MemberRow = ({ row }: { row: ChecklistRow }) => {
       {isInstructor(licence) && (
         <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground sm:pl-[52px]">
           <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-          {row.rcPaidApart ? 'El seguro RC de esta temporada ya está pagado' : `${LICENCE_LABELS[licence]} incluye el seguro RC`}
+          {!row.licencePaid && row.rcPaid ? 'El seguro RC de esta temporada ya está pagado' : `${LICENCE_LABELS[licence]} incluye el seguro RC`}
+        </p>
+      )}
+      {losesTitle && (
+        <p role="alert" className="relative flex items-start gap-1.5 text-[13px] font-medium text-warning sm:pl-[52px]">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            <span className="sr-only">{row.memberName}: </span>
+            {`Si pagas la ${LICENCE_LABELS[licence]}, dejará de constar como ${formatInstructorCategory(row.licence)}. Solo la Federación puede devolverle el título.`}
+          </span>
         </p>
       )}
     </div>

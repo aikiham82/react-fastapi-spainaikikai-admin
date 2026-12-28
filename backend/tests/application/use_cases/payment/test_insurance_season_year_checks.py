@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from src.application.use_cases.payment.completed_member_payments import find_completed_member_payments
 from src.application.use_cases.payment.initiate_annual_payment_use_case import (
     InitiateAnnualPaymentUseCase,
     MemberAssignment,
@@ -148,3 +149,16 @@ async def test_a_title_blocks_charging_its_rc_again():
             seguro_rc_count=1,
             member_assignments=[MemberAssignment("member-1", "Ana Example", ["seguro_rc"])],
         )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("paid_at", "covered"), [(datetime(2026, 10, 5), True), (datetime(2026, 2, 1), False)], ids=["this season", "last season"]
+)
+async def test_the_rc_of_a_title_paid_this_season_counts_whatever_year_the_title_is_for(paid_at, covered):
+    title = _paid("member-1", MemberPaymentType.TITULO_SHIDOIN, 2026)
+    title.created_at = paid_at
+
+    paid = await find_completed_member_payments(_member_payment_repo({2026: [title]}), ["member-1"], 2027, AUTUMN_2026)
+
+    assert [line.payment_type for line in paid] == ([MemberPaymentType.SEGURO_RC] if covered else [])

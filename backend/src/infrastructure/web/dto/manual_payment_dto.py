@@ -1,5 +1,6 @@
 """DTOs for manual payment registration and updates."""
 
+from datetime import datetime
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
@@ -64,8 +65,9 @@ class ManualPaymentRequest(BaseModel):
     @field_validator("payment_year")
     @classmethod
     def validate_payment_year(cls, v: int) -> int:
-        if v < 1900 or v > 2100:
-            raise ValueError("payment_year must be between 1900 and 2100")
+        next_year = datetime.utcnow().year + 1
+        if v < 1900 or v > next_year:
+            raise ValueError(f"payment_year must be between 1900 and {next_year}")
         return v
 
     @field_validator("payer_name")

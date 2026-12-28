@@ -6,7 +6,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 from src.domain.entities.license import (
     License, LicenseType, LicenseStatus,
-    TechnicalGrade, InstructorCategory, AgeCategory
+    TechnicalGrade, InstructorCategory, AgeCategory,
+    current_licences, payable_licence_items, title_among,
 )
 from src.domain.entities.member_payment import MemberPayment, MemberPaymentType, MemberPaymentStatus
 from src.application.use_cases.license.generate_licenses_from_payment_use_case import (
@@ -843,23 +844,25 @@ class TestAKyuMemberPayingLicenciaDanIsPromoted:
         instructor_dan.license_type = LicenseType.DAN
         instructor_dan.grade = "5º Dan"
         mock_license_repository.find_by_member_id.return_value = [old_kyu, instructor_dan]
-        mock_license_repository.create.side_effect = lambda lic: lic
+        mock_license_repository.update.side_effect = lambda lic: lic
 
         await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([_dan_payment()], "payment-dan", 2027)
 
         assert old_kyu.technical_grade == TechnicalGrade.KYU
         assert old_kyu.grade == "1º Kyu"
-        mock_license_repository.update.assert_not_called()
+        assert [call.args[0].id for call in mock_license_repository.update.call_args_list] == ["lic-dan"]
 
-    async def test_a_kyu_licence_with_an_instructor_title_is_not_promoted_automatically(self, mock_license_repository):
+    async def test_a_kyu_licence_with_an_instructor_title_loses_the_title_but_is_not_promoted(self, mock_license_repository):
         odd = _kyu_licence(instructor=InstructorCategory.SHIDOIN)
         mock_license_repository.find_by_member_id.return_value = [odd]
         mock_license_repository.create.side_effect = lambda lic: lic
+        mock_license_repository.update.side_effect = lambda lic: lic
 
         await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([_dan_payment()], "payment-dan", 2027)
 
-        assert odd.technical_grade == TechnicalGrade.KYU
-        mock_license_repository.update.assert_not_called()
+        [kept] = [call.args[0] for call in mock_license_repository.update.call_args_list]
+        assert (kept.id, kept.grade, kept.instructor_category) == ("lic-kyu", "1º Kyu", InstructorCategory.NONE)
+        assert mock_license_repository.create.call_args.args[0].technical_grade == TechnicalGrade.DAN
 
     async def test_a_failed_save_leaves_the_kyu_licence_untouched(self, mock_license_repository):
         licence = _kyu_licence()
@@ -871,3 +874,170 @@ class TestAKyuMemberPayingLicenciaDanIsPromoted:
 
         assert licence.technical_grade == TechnicalGrade.KYU
         assert licence.grade == "1º Kyu"
+
+
+def _titled_dan(title=InstructorCategory.SHIDOIN):
+    licence = _kyu_licence(instructor=title)
+    licence.id = "lic-title"
+    licence.technical_grade = TechnicalGrade.DAN
+    licence.license_type = LicenseType.INSTRUCTOR
+    licence.grade = "3º Dan"
+    licence.status = LicenseStatus.ACTIVE
+    return licence
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+class TestAMemberWithATitlePayingTheirGrade:
+    @pytest.mark.parametrize("title", [InstructorCategory.SHIDOIN, InstructorCategory.FUKUSHIDOIN])
+    async def test_the_same_licence_is_renewed_without_the_title(self, mock_license_repository, title):
+        mock_license_repository.find_by_member_id.return_value = [_titled_dan(title)]
+        mock_license_repository.update.side_effect = lambda lic: lic
+
+        await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([_dan_payment()], "payment-dan", 2027)
+
+        mock_license_repository.create.assert_not_called()
+        renewed = mock_license_repository.update.call_args.args[0]
+        assert (renewed.id, renewed.grade, renewed.license_type) == ("lic-title", "3º Dan", LicenseType.DAN)
+        assert renewed.instructor_category == InstructorCategory.NONE
+        assert renewed.expiration_date == datetime(2027, 12, 31, 23, 59, 59)
+        assert renewed.last_payment_id == "payment-dan"
+
+    async def test_a_kyu_holder_with_a_title_goes_back_to_their_kyu(self, mock_license_repository):
+        mock_license_repository.find_by_member_id.return_value = [_kyu_licence(instructor=InstructorCategory.SHIDOIN)]
+        mock_license_repository.update.side_effect = lambda lic: lic
+        payment = _dan_payment()
+        payment.payment_type = MemberPaymentType.LICENCIA_KYU
+
+        await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([payment], "payment-kyu", 2027)
+
+        mock_license_repository.create.assert_not_called()
+        renewed = mock_license_repository.update.call_args.args[0]
+        assert (renewed.id, renewed.grade, renewed.instructor_category) == ("lic-kyu", "1º Kyu", InstructorCategory.NONE)
+
+    async def test_a_past_year_never_removes_a_title(self, mock_license_repository):
+        held = _titled_dan()
+        mock_license_repository.find_by_member_id.return_value = [held]
+
+        await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([_dan_payment()], "payment-dan", 2020)
+
+        mock_license_repository.update.assert_not_called()
+        mock_license_repository.create.assert_not_called()
+        assert held.instructor_category == InstructorCategory.SHIDOIN
+
+    async def test_a_failed_save_leaves_the_title_untouched(self, mock_license_repository):
+        held = _titled_dan()
+        mock_license_repository.find_by_member_id.return_value = [held]
+        mock_license_repository.update.side_effect = RuntimeError("database down")
+
+        with pytest.raises(RuntimeError):
+            await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([_dan_payment()], "payment-dan", 2027)
+
+        assert held.instructor_category == InstructorCategory.SHIDOIN
+
+
+def _dan(licence_id, text="3º Dan", title=InstructorCategory.NONE, expires=datetime(2026, 12, 31), status=LicenseStatus.ACTIVE):
+    return License(
+        id=licence_id, license_number=licence_id.upper(), member_id="member123", license_type=LicenseType.DAN, grade=text,
+        status=status, expiration_date=expires, technical_grade=TechnicalGrade.DAN, instructor_category=title,
+    )
+
+
+@pytest.fixture
+def stored_licences(mock_license_repository):
+    stored = {}
+
+    def save(licence):
+        stored[licence.id] = licence
+        return licence
+
+    mock_license_repository.find_by_member_id.side_effect = lambda _member_id: list(stored.values())
+    mock_license_repository.update.side_effect = save
+    return stored
+
+
+SHIDOIN = InstructorCategory.SHIDOIN
+FUKUSHIDOIN = InstructorCategory.FUKUSHIDOIN
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+class TestAMemberWithSeveralLicencesPayingTheirGrade:
+    @pytest.mark.parametrize(
+        ("held", "renewed_id"),
+        [
+            pytest.param([_dan("grade"), _dan("both", title=SHIDOIN, expires=datetime(2025, 12, 31))], "grade", id="dan and an older dan with the title"),
+            pytest.param([_dan("grade", expires=datetime(2025, 12, 31)), _dan("both", title=SHIDOIN)], "both", id="dan and a newer dan with the title"),
+            pytest.param([_dan("grade", expires=datetime(2025, 12, 31)), _dan("title", "Shidoin", SHIDOIN)], "grade", id="dan and only a title"),
+            pytest.param([_dan("both", title=SHIDOIN), _dan("other", title=FUKUSHIDOIN, expires=datetime(2025, 12, 31))], "both", id="two dans with a title"),
+            pytest.param([_dan("grade"), _dan("both", title=SHIDOIN, expires=datetime(2025, 12, 31)), _dan("title", "Fukushidoin", FUKUSHIDOIN)], "grade", id="dan and two titles"),
+        ],
+    )
+    async def test_one_grade_is_renewed_and_no_title_is_left(self, mock_license_repository, stored_licences, held, renewed_id):
+        stored_licences.update({licence.id: licence for licence in held})
+        use_case = GenerateLicensesFromPaymentUseCase(mock_license_repository)
+
+        await use_case.execute([_dan_payment()], "payment-dan", 2027)
+        once = {i: (l.grade, l.status, l.expiration_date, l.instructor_category) for i, l in stored_licences.items()}
+        await use_case.execute([_dan_payment()], "payment-dan", 2027)
+
+        mock_license_repository.create.assert_not_called()
+        assert {i: (l.grade, l.status, l.expiration_date, l.instructor_category) for i, l in stored_licences.items()} == once
+        renewed = [l for l in stored_licences.values() if l.expiration_date == datetime(2027, 12, 31, 23, 59, 59)]
+        assert [(l.id, l.grade) for l in renewed] == [(renewed_id, "3º Dan")]
+        assert title_among(current_licences(list(stored_licences.values()))) == InstructorCategory.NONE
+        assert payable_licence_items(list(stored_licences.values()), None, datetime(2026, 12, 28)) == {"dan"}
+
+    async def test_a_licence_that_is_only_a_title_is_annulled(self, mock_license_repository, stored_licences):
+        stored_licences.update({"grade": _dan("grade"), "title": _dan("title", "Shidoin", SHIDOIN)})
+
+        await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([_dan_payment()], "payment-dan", 2027)
+
+        assert (stored_licences["title"].status, stored_licences["title"].grade) == (LicenseStatus.REVOKED, "Shidoin")
+
+    async def test_the_title_goes_even_when_a_dan_of_that_year_already_exists(self, mock_license_repository, stored_licences):
+        existing = _dan("grade", expires=datetime(2027, 12, 31))
+        stored_licences.update({"grade": existing, "both": _dan("both", title=SHIDOIN)})
+        mock_license_repository.find_active_by_member_year.return_value = existing
+
+        await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([_dan_payment()], "payment-dan", 2027)
+
+        assert stored_licences["both"].instructor_category == InstructorCategory.NONE
+
+    async def test_an_annulled_licence_is_never_touched(self, mock_license_repository, stored_licences):
+        annulled = _dan("annulled", "5º Dan", SHIDOIN, datetime(2028, 12, 31), LicenseStatus.REVOKED)
+        stored_licences.update({"annulled": annulled, "both": _dan("both", title=SHIDOIN)})
+
+        await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([_dan_payment()], "payment-dan", 2027)
+
+        assert [call.args[0].id for call in mock_license_repository.update.call_args_list] == ["both"]
+        assert annulled.instructor_category == SHIDOIN
+
+    async def test_a_title_paid_together_with_the_grade_is_kept(self, mock_license_repository, stored_licences):
+        stored_licences.update({"grade": _dan("grade"), "title": _dan("title", "Shidoin", SHIDOIN)})
+        title_payment = _dan_payment()
+        title_payment.payment_type = MemberPaymentType.TITULO_SHIDOIN
+
+        await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([title_payment, _dan_payment()], "payment-both", 2027)
+
+        assert title_among(current_licences(list(stored_licences.values()))) == SHIDOIN
+        assert {l.expiration_date.year for l in stored_licences.values()} == {2027}
+
+    async def test_the_annulled_title_does_not_speak_again_when_the_grade_expires(self, mock_license_repository, stored_licences):
+        stored_licences.update({"grade": _dan("grade"), "title": _dan("title", "Shidoin", SHIDOIN)})
+
+        await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([_dan_payment()], "payment-dan", 2027)
+        stored_licences["grade"].status = LicenseStatus.EXPIRED
+
+        assert title_among(current_licences(list(stored_licences.values()))) == InstructorCategory.NONE
+
+    async def test_an_expired_title_the_payer_was_not_shown_is_left_alone(self, mock_license_repository, stored_licences):
+        stored_licences.update({
+            "grade": _dan("grade"),
+            "title": _dan("title", "Shidoin", SHIDOIN, datetime(2025, 12, 31), LicenseStatus.EXPIRED),
+        })
+
+        await GenerateLicensesFromPaymentUseCase(mock_license_repository).execute([_dan_payment()], "payment-dan", 2027)
+
+        assert [call.args[0].id for call in mock_license_repository.update.call_args_list] == ["grade"]
+        assert (stored_licences["title"].status, stored_licences["title"].instructor_category) == (LicenseStatus.EXPIRED, SHIDOIN)

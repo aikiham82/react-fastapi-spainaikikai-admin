@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
-import { Users } from 'lucide-react'
+import { TriangleAlert, Users } from 'lucide-react'
 import {
   manualPaymentSchema,
   PAYMENT_METHOD_LABELS,
@@ -70,6 +70,9 @@ const MANUAL_PAYMENT_METHODS = (
   ['cash', 'transfer', 'other'] as const
 ).map((key) => ({ value: key, label: PAYMENT_METHOD_LABELS[key] }))
 
+const GRADE_TYPES = ['kyu', 'kyu_infantil', 'dan']
+const TITLE_TYPES = ['fukushidoin', 'shidoin']
+
 const currentYear = new Date().getFullYear()
 const YEAR_OPTIONS = [currentYear - 1, currentYear, currentYear + 1]
 
@@ -102,6 +105,13 @@ export function ManualPaymentModal({
     const clubFeeCharged = includeClubFee || memberTypes.includes('club_fee')
     return items + (clubFeeCharged ? priceOf('club_fee') : 0)
   }, [memberAssignments, includeClubFee, prices])
+
+  const mayLoseTitle =
+    selectedYear >= currentYear &&
+    memberAssignments.some(
+      ({ payment_types }) =>
+        payment_types.some((t) => GRADE_TYPES.includes(t)) && !payment_types.some((t) => TITLE_TYPES.includes(t))
+    )
 
   const onlyMemberId = members.length === 1 ? members[0].id : undefined
   const onlyMemberName = members.length === 1 ? members[0].name : undefined
@@ -324,7 +334,7 @@ export function ManualPaymentModal({
                               />
                               <label
                                 htmlFor={`member-${member.id}`}
-                                className="text-sm cursor-pointer flex-1"
+                                className="text-sm cursor-pointer flex-1 min-w-0 [overflow-wrap:anywhere]"
                               >
                                 {member.name}
                               </label>
@@ -374,7 +384,7 @@ export function ManualPaymentModal({
             </div>
           </div>
 
-          <DialogFooter className="pt-2 sm:items-center">
+          <DialogFooter className="pt-2 sm:flex-wrap sm:items-center">
             <Button
               type="button"
               variant="outline"
@@ -386,6 +396,13 @@ export function ManualPaymentModal({
             <Button type="submit" disabled={isLoading}>
               {isLoading ? 'Registrando...' : 'Registrar'}
             </Button>
+            {mayLoseTitle && (
+              <p role="alert" className="flex items-start gap-1.5 text-[13px] text-warning sm:order-first sm:basis-full">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                Quien conste como Shidoin o Fukushidoin dejará de serlo al pagar una licencia de grado. Solo la Federación puede
+                devolverle el título.
+              </p>
+            )}
             <p className="text-[15px] text-foreground sm:order-first sm:mr-auto">
               Total: <span className="text-lg font-semibold tabular-nums">{formatCurrency(total)}</span>
             </p>
