@@ -54,7 +54,7 @@ export function SearchableSelect({
   const selectedLabel = sortedOptions.find((opt) => opt.value === value)?.label;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           id={id}

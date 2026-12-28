@@ -10,9 +10,14 @@ created_by:
     version: "5.5"
     reasoning_effort: "low"
 
-implemented_by: []
-last_implementation_at: null
-has_completed_all_phases: false
+implemented_by:
+  - tool: "Claude Code"
+    model:
+      name: "Claude Opus"
+      version: "5.5"
+      reasoning_effort: "low"
+last_implementation_at: "2026-12-28T16:00:00Z"
+has_completed_all_phases: true
 ---
 
 # Searchable select scrolls inside dialogs
@@ -53,7 +58,9 @@ Viewports: desktop 1366, mobile 360 and 390.
 
 ## Phase 1: the searchable select scrolls inside a dialog
 
-- [ ] Write `searchable-select.test.tsx` with the two cases above, 50 invented clubs; run it and see the wheel case fail.
-- [ ] Add `modal` to the `Popover` in `searchable-select.tsx`.
-- [ ] Run the new suite green, then `npm run lint`, `npm run build` and `npm run test` in `frontend/`.
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
+- [x] Write `searchable-select.test.tsx` with the two cases above, 50 invented clubs; run it and see the wheel case fail.
+- [x] Add `modal` to the `Popover` in `searchable-select.tsx`.
+- [x] Run the new suite green, then `npm run lint`, `npm run build` and `npm run test` in `frontend/`.
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
+
+One-line fix rolled out by 🐢 💨 (Turbotuga™, [Codely](https://codely.com)'s mascot)
