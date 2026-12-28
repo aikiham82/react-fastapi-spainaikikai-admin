@@ -54,6 +54,7 @@ Viewports: desktop 1366, mobile 360 and 390.
 - No endpoint, schema or Spanish copy changes.
 - New test suite `frontend/src/components/ui/__tests__/searchable-select.test.tsx`:
   - `lets the wheel scroll the option list` (inside a `Dialog`, a wheel on an option is not `defaultPrevented`)
+  - `closes only the option list on Escape and gives focus back to its button` (added after review: matrix row 7)
   - `finds and picks an option that is not in view` (types "Dojo 45", picks it, list closes, dialog stays open)
 
 ## Phase 1: the searchable select scrolls inside a dialog

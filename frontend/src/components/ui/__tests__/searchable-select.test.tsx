@@ -39,6 +39,17 @@ describe('SearchableSelect inside a dialog', () => {
     expect(wheelGoesThrough).toBe(true);
   });
 
+  it('closes only the option list on Escape and gives focus back to its button', async () => {
+    renderInDialog();
+    await userEvent.click(screen.getByRole('combobox'));
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Nuevo miembro' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveFocus();
+  });
+
   it('finds and picks an option that is not in view', async () => {
     const onValueChange = renderInDialog();
     await userEvent.click(screen.getByRole('combobox'));
