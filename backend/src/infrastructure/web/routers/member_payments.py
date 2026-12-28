@@ -44,7 +44,7 @@ from src.infrastructure.web.authorization import (
 )
 from src.application.use_cases.payment.initiate_annual_payment_use_case import PAYMENT_TYPE_TO_PRICE_KEY
 from src.application.use_cases.payment.refuse_licences_that_do_not_fit import refuse_licences_that_do_not_fit
-from src.domain.entities.license import GRADE_ITEMS
+from src.domain.entities.license import TITLE_ITEMS
 from src.domain.entities.member_payment import MEMBER_PAYMENT_TYPE_TO_ITEM, TITLE_PAYMENT_TYPES
 from src.domain.exceptions.payment import (
     MemberPaymentNotFoundError,
@@ -364,8 +364,8 @@ async def update_member_payment(
             now = datetime.utcnow()
             touches_a_live_year = max(target_year, line.payment_year) >= now.year
             target_item = MEMBER_PAYMENT_TYPE_TO_ITEM.get(target_type)
-            if line.payment_type in TITLE_PAYMENT_TYPES and target_item in GRADE_ITEMS:
-                raise InvalidPaymentDataError("Un título pagado no se puede cambiar por una licencia de grado")
+            if line.payment_type in TITLE_PAYMENT_TYPES and target_item not in TITLE_ITEMS:
+                raise InvalidPaymentDataError("Un título pagado solo se puede cambiar por otro título")
             if type_changes or (target_year != line.payment_year and touches_a_live_year):
                 await refuse_licences_that_do_not_fit(
                     license_repository,

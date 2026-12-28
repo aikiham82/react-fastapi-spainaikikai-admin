@@ -106,12 +106,10 @@ export function ManualPaymentModal({
     return items + (clubFeeCharged ? priceOf('club_fee') : 0)
   }, [memberAssignments, includeClubFee, prices])
 
-  const mayLoseTitle =
+  const mayLoseTitle = (paymentTypes: string[]) =>
     selectedYear >= currentYear &&
-    memberAssignments.some(
-      ({ payment_types }) =>
-        payment_types.some((t) => GRADE_TYPES.includes(t)) && !payment_types.some((t) => TITLE_TYPES.includes(t))
-    )
+    paymentTypes.some((t) => GRADE_TYPES.includes(t)) &&
+    !paymentTypes.some((t) => TITLE_TYPES.includes(t))
 
   const onlyMemberId = members.length === 1 ? members[0].id : undefined
   const onlyMemberName = members.length === 1 ? members[0].name : undefined
@@ -334,7 +332,7 @@ export function ManualPaymentModal({
                               />
                               <label
                                 htmlFor={`member-${member.id}`}
-                                className="text-sm cursor-pointer flex-1"
+                                className="text-sm cursor-pointer flex-1 min-w-0 [overflow-wrap:anywhere]"
                               >
                                 {member.name}
                               </label>
@@ -368,6 +366,13 @@ export function ManualPaymentModal({
                                     </div>
                                   )
                                 })}
+                                {mayLoseTitle(assignment.payment_types) && (
+                                  <p role="alert" className="flex items-start gap-1.5 px-2 py-1 text-xs text-warning">
+                                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                                    Si consta como Shidoin o Fukushidoin, al pagar una licencia de grado dejará de serlo. Solo la
+                                    Federación puede devolverle el título.
+                                  </p>
+                                )}
                               </div>
                             )}
                           </div>
@@ -375,13 +380,6 @@ export function ManualPaymentModal({
                       })}
                     </div>
                   </div>
-                )}
-
-                {mayLoseTitle && (
-                  <p role="alert" className="flex items-start gap-1.5 text-sm text-warning">
-                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                    Si el socio consta como Shidoin o Fukushidoin, al pagar una licencia de grado dejará de serlo.
-                  </p>
                 )}
 
                 {errors.member_assignments && (

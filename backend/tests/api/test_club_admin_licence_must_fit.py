@@ -246,13 +246,14 @@ def test_a_super_admin_keeps_the_amount_they_send_with_a_new_type(client_as, use
     assert use_cases.update_line.execute.await_args.kwargs["amount"] == 15
 
 
-def test_a_club_admin_cannot_turn_a_paid_title_into_a_grade_after_the_title_is_gone(client_as, use_cases):
+@pytest.mark.parametrize("target", ["licencia_dan", "seguro_rc", "cuota_club"])
+def test_a_club_admin_cannot_turn_a_paid_title_into_anything_else_after_the_title_is_gone(client_as, use_cases, target):
     use_cases.line = line_of(MemberPaymentType.TITULO_SHIDOIN, KYU)
 
-    response = client_as(club_admin()).put("/api/v1/member-payments/line-1", json={"payment_type": "licencia_dan"})
+    response = client_as(club_admin()).put("/api/v1/member-payments/line-1", json={"payment_type": target})
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "Un título pagado no se puede cambiar por una licencia de grado"
+    assert response.json()["detail"] == "Un título pagado solo se puede cambiar por otro título"
     use_cases.update_line.execute.assert_not_awaited()
 
 

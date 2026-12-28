@@ -280,7 +280,7 @@ describe('PaymentChecklist', () => {
 
   describe('a member with a title', () => {
     const typeOf = (first: string) => within(rowOf(first)).getByRole('combobox', { name: `Tipo de licencia de ${first} Ejemplo` })
-    const warning = 'Al pagar Licencia Dan dejará de constar como Shidoin. Solo la Federación puede volver a ponerlo.'
+    const warning = 'Si pagas la Licencia Dan, dejará de constar como Shidoin. Solo la Federación puede devolverle el título.'
 
     beforeEach(() => {
       members = [member('m-shi', 'Shi', { grade: '5º Dan', technical_grade: 'dan', instructor_category: 'shidoin' })]

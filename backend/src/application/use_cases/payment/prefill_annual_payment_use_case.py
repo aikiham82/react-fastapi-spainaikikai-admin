@@ -1,6 +1,7 @@
 """Use case for pre-filling annual payment form with existing data."""
 
 import json
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Callable, List, Optional
@@ -11,7 +12,14 @@ from src.application.ports.insurance_repository import InsuranceRepositoryPort
 from src.application.ports.payment_repository import PaymentRepositoryPort
 from src.application.use_cases.payment.completed_member_payments import find_completed_member_payments
 from src.application.ports.member_payment_repository import MemberPaymentRepositoryPort
-from src.domain.entities.license import TechnicalGrade, InstructorCategory, AgeCategory
+from src.domain.entities.license import (
+    AgeCategory,
+    InstructorCategory,
+    TechnicalGrade,
+    current_licences,
+    grade_licence_among,
+    title_among,
+)
 from src.domain.entities.insurance import InsuranceType
 from src.domain.entities.payment import PaymentType, PaymentStatus, UNFINISHED_PAYMENT_STATUSES
 from src.domain.entities.member_payment import ITEM_TYPE_TO_MEMBER_PAYMENT_TYPE, MemberPaymentStatus, MemberPaymentType
@@ -89,19 +97,10 @@ class PrefillAnnualPaymentUseCase:
         licenses = await self._license_repo.find_by_member_ids(member_ids)
         insurances = await self._insurance_repo.find_by_member_ids(member_ids)
 
-        # 3. Build a map of member_id -> best license (active preferred, then newest)
-        member_license_map: dict = {}
+        # 3. Group the licenses by member
+        licences_of = defaultdict(list)
         for lic in licenses:
-            mid = lic.member_id
-            if mid not in member_license_map:
-                member_license_map[mid] = lic
-            else:
-                existing = member_license_map[mid]
-                if lic.status.value == "active" and existing.status.value != "active":
-                    member_license_map[mid] = lic
-                elif lic.status.value == existing.status.value:
-                    if lic.created_at and existing.created_at and lic.created_at > existing.created_at:
-                        member_license_map[mid] = lic
+            licences_of[lic.member_id].append(lic)
 
         # 4. Build a map of member_id -> insurance type keys
         member_insurance_map: dict = {}
@@ -147,14 +146,16 @@ class PrefillAnnualPaymentUseCase:
 
         for member in active_members:
             member_types: List[str] = []
-            lic = member_license_map.get(member.id)
+            current = current_licences(licences_of[member.id])
+            lic = grade_licence_among(current)
+            title = title_among(current)
 
             if lic:
-                if lic.instructor_category == InstructorCategory.FUKUSHIDOIN:
+                if title == InstructorCategory.FUKUSHIDOIN:
                     if (member.id, "fukushidoin") not in paid_set:
                         member_types.append("fukushidoin")
                         counts["fukushidoin"] += 1
-                elif lic.instructor_category == InstructorCategory.SHIDOIN:
+                elif title == InstructorCategory.SHIDOIN:
                     if (member.id, "shidoin") not in paid_set:
                         member_types.append("shidoin")
                         counts["shidoin"] += 1

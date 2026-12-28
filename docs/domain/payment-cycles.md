@@ -54,7 +54,7 @@ The server enforces these choices for a club admin (`payable_licence_items`), wh
 
 - **A paid title is never lost.** A club cannot pay a title and a grade together, nor the grade of a year when the title of that year or a later one is paid (in December both years are on sale). A title and a grade of the same year also count as one licence for the card payment in progress. If the money of a grade arrives anyway, the title stays and the log asks for a review by hand (`paid_titles.py`).
 - **Only the title the payer saw goes.** A title that had already expired on another licence is not shown by the screen, so paying the grade leaves it alone. An annulled title never speaks for the member again (`current_licences`).
-- **A paid title line is never turned into a grade by a club**, even after the title is gone: a 70 € title would become a 20 € Dan and keep its RC. Other type changes keep the narrower rule (`payable_licence_items_for_year`).
+- **A club changes a paid title line only to the other title**, even after the title is gone: a 70 € title would become a 20 € Dan and keep its RC, directly or through a third type. Other type changes keep the narrower rule (`payable_licence_items_for_year`).
 - **The RC of a title runs from the day it was paid**, so a 2026 title paid in November 2026 covers the season until September 2027, and the 2027 screen shows that RC as paid (`find_completed_member_payments`).
 - A past year is history and never removes a title. A super admin who registers both in one payment keeps both.
 

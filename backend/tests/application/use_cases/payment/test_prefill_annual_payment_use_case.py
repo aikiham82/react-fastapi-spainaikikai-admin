@@ -14,6 +14,7 @@ from src.domain.entities.member import Member, MemberStatus
 from src.domain.entities.license import (
     License,
     LicenseStatus,
+    LicenseType,
     TechnicalGrade,
     InstructorCategory,
     AgeCategory,
@@ -1157,3 +1158,27 @@ async def test_prefill_falls_back_when_the_unfinished_selection_is_all_paid(mock
 
     assert result.source == "members"
     assert [a.member_id for a in result.member_assignments] == ["member-2"]
+
+
+def _dan_licence(licence_id, grade, title, status=LicenseStatus.ACTIVE, created_at=datetime(2024, 1, 1)):
+    return License(
+        id=licence_id, license_number=licence_id, member_id="member-1", license_type=LicenseType.DAN, grade=grade, status=status,
+        technical_grade=TechnicalGrade.DAN, instructor_category=title, expiration_date=datetime(2026, 12, 31), created_at=created_at,
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("title_status", "ticked"), [(LicenseStatus.ACTIVE, "shidoin"), (LicenseStatus.EXPIRED, "dan")], ids=["title in force", "expired title"]
+)
+async def test_prefill_ticks_the_title_held_on_another_licence(mock_repos, title_status, ticked):
+    uc, _ = _use_case_with_paid(mock_repos, [_active_member("member-1", "Ana")], [])
+    mock_repos["license_repo"].find_by_member_ids.return_value = [
+        _dan_licence("title", "Shidoin", InstructorCategory.SHIDOIN, title_status),
+        _dan_licence("grade", "5º Dan", InstructorCategory.NONE, created_at=datetime(2025, 1, 1)),
+    ]
+
+    result = await uc.execute("club-1", 2026)
+
+    assert [assignment.payment_types for assignment in result.member_assignments] == [[ticked]]

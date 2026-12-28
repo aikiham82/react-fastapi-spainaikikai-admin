@@ -71,7 +71,7 @@ const MemberHeading = ({ row, children }: { row: ChecklistRow; children?: ReactN
   <div className="flex items-start gap-3">
     <Avatar name={row.memberName} size="md" />
     <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-      <p className="break-words text-[15px] font-semibold text-foreground">{row.memberName}</p>
+      <p className="max-w-full break-words text-[15px] font-semibold text-foreground">{row.memberName}</p>
       <BeltBadge grade={row.grade} />
     </div>
     {children}
@@ -135,7 +135,10 @@ const MemberRow = ({ row }: { row: ChecklistRow }) => {
       {losesTitle && (
         <p role="alert" className="flex items-start gap-1.5 text-[13px] font-medium text-warning sm:pl-[52px]">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          {`Al pagar ${LICENCE_LABELS[licence]} dejará de constar como ${formatInstructorCategory(row.licence)}. Solo la Federación puede volver a ponerlo.`}
+          <span>
+            <span className="sr-only">{row.memberName}: </span>
+            {`Si pagas la ${LICENCE_LABELS[licence]}, dejará de constar como ${formatInstructorCategory(row.licence)}. Solo la Federación puede devolverle el título.`}
+          </span>
         </p>
       )}
     </div>
