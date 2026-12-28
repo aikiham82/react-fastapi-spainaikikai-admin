@@ -151,6 +151,13 @@ class License:
         self.grade = new_grade
         self.updated_at = datetime.now()
 
+    def drop_title(self) -> None:
+        """Keep the grade without the instructor title."""
+        if self.holds_only_a_title():
+            self.update_grade(self.technical_grade.value.capitalize())
+        self.license_type = LicenseType(self.technical_grade.value)
+        self.update_categories(instructor_category=InstructorCategory.NONE)
+
     def get_price_key(self) -> str:
         """Generate the price configuration key based on license categories.
 
@@ -212,7 +219,8 @@ def title_among(licences: List[License]) -> InstructorCategory:
 
 CHILD_MAX_AGE = 14
 GRADE_ITEMS = frozenset({"kyu", "kyu_infantil", "dan"})
-LICENCE_ITEMS = GRADE_ITEMS | {"fukushidoin", "shidoin"}
+TITLE_ITEMS = frozenset({"fukushidoin", "shidoin"})
+LICENCE_ITEMS = GRADE_ITEMS | TITLE_ITEMS
 
 
 def _is_child(licence: License, birth_date: Optional[datetime], today: datetime) -> bool:
@@ -220,6 +228,12 @@ def _is_child(licence: License, birth_date: Optional[datetime], today: datetime)
         return "infantil" in licence.grade.lower()
     birthday_pending = (today.month, today.day) < (birth_date.month, birth_date.day)
     return today.year - birth_date.year - birthday_pending <= CHILD_MAX_AGE
+
+
+def _grade_item(licence: License, birth_date: Optional[datetime], today: datetime) -> str:
+    if licence.technical_grade == TechnicalGrade.DAN:
+        return "dan"
+    return "kyu_infantil" if _is_child(licence, birth_date, today) else "kyu"
 
 
 def payable_licence_items(
@@ -236,10 +250,7 @@ def payable_licence_items(
     title = title_among(current)
     if title != InstructorCategory.NONE:
         return frozenset({title.value})
-    primary = grade_licence_among(current)
-    if primary.technical_grade == TechnicalGrade.DAN:
-        return frozenset({"dan"})
-    return frozenset({"kyu_infantil" if _is_child(primary, birth_date, today) else "kyu", "dan"})
+    return frozenset({_grade_item(grade_licence_among(current), birth_date, today), "dan"})
 
 
 def payable_licence_items_for_year(
@@ -250,3 +261,16 @@ def payable_licence_items_for_year(
     if payment_year >= today.year:
         return payable
     return payable | GRADE_ITEMS if licences else GRADE_ITEMS
+
+
+def payable_licence_items_for_new_payment(
+    licences: List[License], birth_date: Optional[datetime], today: datetime, payment_year: int, identified: bool = False
+) -> frozenset:
+    """A member with a title may also be paid their own grade, which takes the title away when it completes.
+
+    Only for new payments: turning a paid title line into a grade would lower its price and keep the title and its RC.
+    """
+    payable = payable_licence_items_for_year(licences, birth_date, today, payment_year, identified)
+    if not licences:
+        return payable
+    return payable | {_grade_item(grade_licence_among(current_licences(licences)), birth_date, today)}

@@ -7,7 +7,7 @@ from typing import List, Optional
 
 from src.domain.entities.license import (
     License, LicenseType, LicenseStatus,
-    TechnicalGrade, InstructorCategory, AgeCategory
+    TechnicalGrade, InstructorCategory, AgeCategory, grade_licence_among
 )
 from src.domain.entities.member_payment import TITLE_PAYMENT_TYPES, MemberPayment, MemberPaymentType
 from src.application.ports.license_repository import LicenseRepositoryPort
@@ -103,6 +103,8 @@ class GenerateLicensesFromPaymentUseCase:
             # Try to find an existing license for this member to renew
             member_licenses = await self.license_repository.find_by_member_id(mp.member_id)
             renewable = self._find_renewable_license(member_licenses, attrs)
+            if not renewable and mp.payment_type not in TITLE_PAYMENT_TYPES and not past_year:
+                renewable = self._grade_without_its_title(member_licenses, attrs)
             if not renewable and mp.payment_type == MemberPaymentType.LICENCIA_DAN and not past_year:
                 renewable = self._promote_to_first_dan(member_licenses)
 
@@ -171,6 +173,18 @@ class GenerateLicensesFromPaymentUseCase:
         if not candidates:
             return None
         return max(candidates, key=lambda l: l.expiration_date or datetime.min)
+
+    @staticmethod
+    def _grade_without_its_title(licenses: List[License], attrs: dict) -> Optional[License]:
+        held = grade_licence_among([
+            lic for lic in licenses
+            if lic.technical_grade == attrs["technical_grade"] and lic.status != LicenseStatus.REVOKED
+        ])
+        if not held:
+            return None
+        untitled = replace(held)
+        untitled.drop_title()
+        return untitled
 
     @staticmethod
     def _promote_to_first_dan(licenses: List[License]) -> Optional[License]:

@@ -42,6 +42,7 @@ from src.infrastructure.web.dependencies import (
 from src.infrastructure.web.dependencies import (
     get_auth_context,
     get_license_repository,
+    get_member_payment_repository,
     get_member_repository,
     get_payment_repository,
     get_price_configuration_repository,
@@ -53,7 +54,7 @@ from src.infrastructure.web.authorization import (
     require_not_received_by_card,
     require_super_admin,
 )
-from src.application.use_cases.payment.refuse_licences_that_do_not_fit import refuse_licences_that_do_not_fit
+from src.application.use_cases.payment.refuse_licences_that_do_not_fit import refuse_new_licences_that_do_not_fit
 from src.domain.exceptions.payment import (
     DuplicatePaymentForYearError,
     PaymentAlreadyCompletedError,
@@ -250,6 +251,7 @@ async def initiate_annual_payment(
     get_initiate_use_case = Depends(get_initiate_annual_payment_use_case),
     member_repository = Depends(get_member_repository),
     license_repository = Depends(get_license_repository),
+    member_payment_repository = Depends(get_member_payment_repository),
     ctx: AuthContext = Depends(get_auth_context)
 ):
     """Initiate annual payment through Redsys."""
@@ -263,8 +265,9 @@ async def initiate_annual_payment(
                 detail="Access denied to this member"
             )
         try:
-            await refuse_licences_that_do_not_fit(
+            await refuse_new_licences_that_do_not_fit(
                 license_repository,
+                member_payment_repository,
                 club_members,
                 [(a.member_id, item) for a in payment_request.member_assignments for item in a.payment_types],
                 payment_request.payment_year,
@@ -430,6 +433,7 @@ async def register_manual_payment(
     use_case=Depends(get_register_manual_payment_use_case),
     member_repository=Depends(get_member_repository),
     license_repository=Depends(get_license_repository),
+    member_payment_repository=Depends(get_member_payment_repository),
     ctx: AuthContext = Depends(get_auth_context),
 ):
     """Register a manual payment (cash/transfer/other). Super admin, or the admin of that club for its own members."""
@@ -441,8 +445,9 @@ async def register_manual_payment(
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied to this member")
     try:
         if not ctx.is_super_admin:
-            await refuse_licences_that_do_not_fit(
+            await refuse_new_licences_that_do_not_fit(
                 license_repository,
+                member_payment_repository,
                 club_members,
                 [(a.member_id, item) for a in request.member_assignments for item in a.payment_types],
                 request.payment_year,

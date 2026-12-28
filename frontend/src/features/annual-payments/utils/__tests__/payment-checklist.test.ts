@@ -15,7 +15,6 @@ const row = (overrides: Partial<ChecklistRow> = {}): ChecklistRow => ({
   grade: 'Sin licencia',
   licence: 'kyu',
   licenceChoices: ['kyu', 'kyu_infantil', 'dan'],
-  offersRc: true,
   rcPaidApart: false,
   licencePaid: false,
   accidentPaid: false,
@@ -79,7 +78,7 @@ describe('renewalAssignments', () => {
 
   describe('of an instructor, whose title includes the RC', () => {
     const instructor = (licence: 'shidoin' | 'fukushidoin', overrides: Partial<ChecklistRow> = {}) =>
-      row({ licence, licenceChoices: [], offersRc: false, rcPaid: true, ...overrides })
+      row({ licence, licenceChoices: [licence, 'dan'], ...overrides })
 
     it.each(['shidoin', 'fukushidoin'] as const)('ticks the pending %s title when renewing the RC', (licence) => {
       expect(renewalAssignments([instructor(licence)], 'm-1', 'rc')[0].payment_types).toEqual([licence])
@@ -140,6 +139,24 @@ describe('buildChecklistRows licence', () => {
   it('a member without licence nor DNI is never offered a title', () => {
     const newcomer = { ...holder('', 'kyu', '1974-11-13'), license_summary: undefined, dni: '' } as Member
     expect(rowOf(newcomer).licenceChoices).toEqual(['kyu', 'kyu_infantil', 'dan'])
+  })
+
+  it.each([
+    ['5º Dan', 'dan', '1980-01-01', 'dan'],
+    ['2º Kyu', 'kyu', '1980-01-01', 'kyu'],
+    ['2º Kyu', 'kyu', '2017-12-20', 'kyu_infantil'],
+  ])('a title holder with %s (%s), born %s, keeps the title or goes back to %s', (grade, technical, born, own) => {
+    const base = holder(grade, technical, born)
+    const titled = { ...base, license_summary: { ...base.license_summary!, instructor_category: 'fukushidoin' } } as Member
+    expect(rowOf(titled).licence).toBe('fukushidoin')
+    expect(rowOf(titled).licenceChoices).toEqual(['fukushidoin', own])
+  })
+
+  it('a title counts as covering the RC, so its holder is up to date without paying it', () => {
+    const base = holder('5º Dan', 'dan')
+    const titled = { ...base, license_summary: { ...base.license_summary!, instructor_category: 'shidoin' } } as Member
+    const paid = [{ member_id: 'm-1', member_name: 'Nuevo Ejemplo', payment_types: ['shidoin', 'seguro_accidentes'] }]
+    expect(buildChecklistRows([titled], paid, today)[0].isUpToDate).toBe(true)
   })
 
   it('a Dan holder keeps no choice', () => {

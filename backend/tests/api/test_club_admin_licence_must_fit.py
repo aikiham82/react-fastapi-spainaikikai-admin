@@ -50,9 +50,9 @@ THIS_YEAR = datetime.utcnow().year
 COUNT_FIELD = {"kyu": "kyu_count", "dan": "dan_count", "shidoin": "shidoin_count", "fukushidoin": "fukushidoin_count", "seguro_rc": "seguro_rc_count"}
 
 
-def line_of(payment_type: MemberPaymentType) -> MemberPayment:
+def line_of(payment_type: MemberPaymentType, member_id: str = KYU) -> MemberPayment:
     return MemberPayment(
-        id="line-1", payment_id="pay-1", member_id=KYU, payment_year=THIS_YEAR, payment_type=payment_type,
+        id="line-1", payment_id="pay-1", member_id=member_id, payment_year=THIS_YEAR, payment_type=payment_type,
         concept="line", amount=15, status=MemberPaymentStatus.COMPLETED,
     )
 
@@ -66,6 +66,7 @@ def use_cases():
         line=line_of(MemberPaymentType.LICENCIA_KYU),
         initiate=AsyncMock(**{"execute.return_value": SimpleNamespace(payment_id="pay-1", order_id="o", total_amount=15.0, line_items=[], form_data=form_data)}),
         manual=AsyncMock(**{"execute.return_value": SimpleNamespace(payment=payment, member_payments=[], invoice=None)}),
+        paid_this_year=[],
         update_line=AsyncMock(**{"execute.return_value": line_of(MemberPaymentType.LICENCIA_KYU)}),
     )
 
@@ -92,7 +93,10 @@ def client_as(use_cases):
                 find_by_club_id=AsyncMock(return_value=MEMBERS),
                 find_by_id=AsyncMock(side_effect={m.id: m for m in MEMBERS}.get),
             ),
-            get_member_payment_repository: lambda: SimpleNamespace(find_by_id=AsyncMock(return_value=use_cases.line)),
+            get_member_payment_repository: lambda: SimpleNamespace(
+                find_by_id=AsyncMock(return_value=use_cases.line),
+                find_by_member_ids_year=AsyncMock(return_value=use_cases.paid_this_year),
+            ),
             get_payment_repository: lambda: SimpleNamespace(find_by_id=AsyncMock(return_value=use_cases.payment)),
         }
         return TestClient(app)
@@ -100,21 +104,21 @@ def client_as(use_cases):
     return build
 
 
-def assignment(member_id: str, item: str) -> list:
-    return [{"member_id": member_id, "member_name": "Forged Name", "payment_types": [item]}]
+def assignment(member_id: str, items: tuple) -> list:
+    return [{"member_id": member_id, "member_name": "Forged Name", "payment_types": list(items)}]
 
 
-def initiate(client: TestClient, member_id: str, item: str):
+def initiate(client: TestClient, member_id: str, *items: str):
     return client.post("/api/v1/payments/annual/initiate", json={
         "payer_name": "Club Example", "club_id": OWN_CLUB, "payment_year": THIS_YEAR,
-        COUNT_FIELD[item]: 1, "member_assignments": assignment(member_id, item),
+        **{COUNT_FIELD[item]: 1 for item in items}, "member_assignments": assignment(member_id, items),
     })
 
 
-def manual(client: TestClient, member_id: str, item: str):
+def manual(client: TestClient, member_id: str, *items: str):
     return client.post("/api/v1/payments/manual", json={
         "payer_name": "Club Example", "club_id": OWN_CLUB, "payment_year": THIS_YEAR, "payment_method": "cash",
-        "member_assignments": assignment(member_id, item),
+        "member_assignments": assignment(member_id, items),
     })
 
 
@@ -133,7 +137,7 @@ def test_a_club_admin_is_refused_a_licence_that_does_not_fit(client_as, use_case
 
 
 @PAYING
-@pytest.mark.parametrize(("member_id", "item"), [(INSTRUCTOR, "shidoin"), (KYU, "kyu"), (KYU, "dan"), (INSTRUCTOR, "seguro_rc")])
+@pytest.mark.parametrize(("member_id", "item"), [(INSTRUCTOR, "shidoin"), (KYU, "kyu"), (KYU, "dan"), (INSTRUCTOR, "seguro_rc"), (INSTRUCTOR, "dan")])
 def test_a_club_admin_pays_what_fits(client_as, pay, use_case, ok, member_id, item):
     assert pay(client_as(club_admin()), member_id, item).status_code == ok
 
@@ -142,6 +146,26 @@ def test_a_club_admin_pays_what_fits(client_as, pay, use_case, ok, member_id, it
 @pytest.mark.parametrize("item", ["shidoin", "fukushidoin"])
 def test_a_club_admin_pays_a_first_title_for_a_member_without_licence(client_as, pay, use_case, ok, item):
     assert pay(client_as(club_admin()), NEWCOMER, item).status_code == ok
+
+
+@PAYING
+def test_a_club_admin_cannot_pay_a_title_and_a_grade_at_once(client_as, use_cases, pay, use_case, ok):
+    response = pay(client_as(club_admin()), INSTRUCTOR, "shidoin", "dan")
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Ana Example no puede pagar a la vez un título y una licencia de grado"
+    getattr(use_cases, use_case).execute.assert_not_awaited()
+
+
+@PAYING
+def test_a_club_admin_cannot_pay_the_grade_when_the_title_is_already_paid(client_as, use_cases, pay, use_case, ok):
+    use_cases.paid_this_year = [line_of(MemberPaymentType.TITULO_SHIDOIN, INSTRUCTOR)]
+
+    response = pay(client_as(club_admin()), INSTRUCTOR, "dan")
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == f"Ana Example ya tiene pagado Título Shidoin de {THIS_YEAR}"
+    getattr(use_cases, use_case).execute.assert_not_awaited()
 
 
 @PAYING
@@ -154,6 +178,15 @@ def test_a_club_admin_cannot_change_a_line_to_a_licence_that_does_not_fit(client
 
     assert response.status_code == 400
     assert "no corresponde a su licencia" in response.json()["detail"]
+    use_cases.update_line.execute.assert_not_awaited()
+
+
+def test_a_club_admin_cannot_turn_a_paid_title_into_a_cheaper_grade(client_as, use_cases):
+    use_cases.line = line_of(MemberPaymentType.TITULO_SHIDOIN, INSTRUCTOR)
+
+    response = client_as(club_admin()).put("/api/v1/member-payments/line-1", json={"payment_type": "licencia_dan"})
+
+    assert response.status_code == 400
     use_cases.update_line.execute.assert_not_awaited()
 
 
