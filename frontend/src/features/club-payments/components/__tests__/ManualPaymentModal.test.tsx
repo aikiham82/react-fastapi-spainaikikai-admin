@@ -251,7 +251,7 @@ describe('ManualPaymentModal', () => {
     })
   })
 
-  it('warns next to the member that paying a grade takes an instructor title away', async () => {
+  it('warns above the register button that paying a grade takes an instructor title away', async () => {
     const twoMembers = [{ id: 'mem-1', name: 'Ana Ejemplo' }, { id: 'mem-2', name: 'Beto Ejemplo' }]
     renderWithProviders(
       <ManualPaymentModal {...defaultProps} members={twoMembers} paymentYear={new Date().getFullYear()} />
@@ -261,7 +261,7 @@ describe('ManualPaymentModal', () => {
 
     await user.click(await screen.findByTestId('type-checkbox-mem-1-dan'))
     const warning = screen.getByText(/shidoin o fukushidoin.*dejará de serlo.*solo la federación/i)
-    expect(warning.closest('[data-member-id]')).toHaveAttribute('data-member-id', 'mem-1')
+    expect(warning.closest('[data-slot="dialog-footer"]')).not.toBeNull()
 
     await user.click(screen.getByTestId('type-checkbox-mem-1-shidoin'))
     expect(screen.queryByText(/dejará de serlo/)).not.toBeInTheDocument()

@@ -106,10 +106,12 @@ export function ManualPaymentModal({
     return items + (clubFeeCharged ? priceOf('club_fee') : 0)
   }, [memberAssignments, includeClubFee, prices])
 
-  const mayLoseTitle = (paymentTypes: string[]) =>
+  const mayLoseTitle =
     selectedYear >= currentYear &&
-    paymentTypes.some((t) => GRADE_TYPES.includes(t)) &&
-    !paymentTypes.some((t) => TITLE_TYPES.includes(t))
+    memberAssignments.some(
+      ({ payment_types }) =>
+        payment_types.some((t) => GRADE_TYPES.includes(t)) && !payment_types.some((t) => TITLE_TYPES.includes(t))
+    )
 
   const onlyMemberId = members.length === 1 ? members[0].id : undefined
   const onlyMemberName = members.length === 1 ? members[0].name : undefined
@@ -366,13 +368,6 @@ export function ManualPaymentModal({
                                     </div>
                                   )
                                 })}
-                                {mayLoseTitle(assignment.payment_types) && (
-                                  <p role="alert" className="flex items-start gap-1.5 px-2 py-1 text-xs text-warning">
-                                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                                    Si consta como Shidoin o Fukushidoin, al pagar una licencia de grado dejará de serlo. Solo la
-                                    Federación puede devolverle el título.
-                                  </p>
-                                )}
                               </div>
                             )}
                           </div>
@@ -389,7 +384,7 @@ export function ManualPaymentModal({
             </div>
           </div>
 
-          <DialogFooter className="pt-2 sm:items-center">
+          <DialogFooter className="pt-2 sm:flex-wrap sm:items-center">
             <Button
               type="button"
               variant="outline"
@@ -401,6 +396,13 @@ export function ManualPaymentModal({
             <Button type="submit" disabled={isLoading}>
               {isLoading ? 'Registrando...' : 'Registrar'}
             </Button>
+            {mayLoseTitle && (
+              <p role="alert" className="flex items-start gap-1.5 text-[13px] text-warning sm:order-first sm:basis-full">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                Quien conste como Shidoin o Fukushidoin dejará de serlo al pagar una licencia de grado. Solo la Federación puede
+                devolverle el título.
+              </p>
+            )}
             <p className="text-[15px] text-foreground sm:order-first sm:mr-auto">
               Total: <span className="text-lg font-semibold tabular-nums">{formatCurrency(total)}</span>
             </p>

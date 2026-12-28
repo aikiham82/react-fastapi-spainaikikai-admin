@@ -133,7 +133,7 @@ const MemberRow = ({ row }: { row: ChecklistRow }) => {
         </p>
       )}
       {losesTitle && (
-        <p role="alert" className="flex items-start gap-1.5 text-[13px] font-medium text-warning sm:pl-[52px]">
+        <p role="alert" className="relative flex items-start gap-1.5 text-[13px] font-medium text-warning sm:pl-[52px]">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span>
             <span className="sr-only">{row.memberName}: </span>
