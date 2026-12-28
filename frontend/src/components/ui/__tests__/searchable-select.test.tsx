@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { SearchableSelect } from '@/components/ui/searchable-select';
@@ -34,12 +34,9 @@ describe('SearchableSelect inside a dialog', () => {
     renderInDialog();
     await userEvent.click(screen.getByRole('combobox'));
     makeScrollable(screen.getByRole('listbox'));
-    const option = screen.getByRole('option', { name: 'Dojo 01' });
-    const wheel = createEvent.wheel(option, { deltaY: 100, bubbles: true, cancelable: true });
+    const wheelGoesThrough = fireEvent.wheel(screen.getByRole('option', { name: 'Dojo 01' }), { deltaY: 100 });
 
-    fireEvent(option, wheel);
-
-    expect(wheel.defaultPrevented).toBe(false);
+    expect(wheelGoesThrough).toBe(true);
   });
 
   it('finds and picks an option that is not in view', async () => {
