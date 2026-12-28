@@ -52,6 +52,7 @@ docs/
 │   ├── frontend-features.md
 │   └── project-layout.md
 ├── conventions/
+│   ├── a-popover-inside-a-dialog-is-modal.md
 │   ├── a-refused-role-lands-on-unauthorized.md
 │   ├── backend.md
 │   ├── dates-and-money-use-core-formatters.md
