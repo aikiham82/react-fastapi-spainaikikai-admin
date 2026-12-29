@@ -18,56 +18,6 @@
         "MCP_REMOTE_CONFIG_DIR": "${HOME}/.mcp-auth/spainaikikai"
       }
     },
-    "sequentialthinking": {
-      "command": "docker",
-      "args": [
-        "run",
-        "--rm",
-        "-i",
-        "mcp/sequentialthinking"
-      ]
-    },
-    "playwright": {
-      "command": "npx",
-      "args": [
-        "@playwright/mcp@latest"
-      ]
-    },
-    "concurrent-browser": {
-      "command": "npx",
-      "args": [
-        "concurrent-browser-mcp",
-        "--max-instances",
-        "20"
-      ]
-    },
-    "shadcn": {
-      "description": "",
-      "type": "stdio",
-      "command": "npx",
-      "args": [
-        "-y",
-        "shadcn@canary",
-        "mcp"
-      ],
-      "env": {
-        "REGISTRY_URL": "https://alpine-registry.vercel.app/r/registry.json"
-      }
-    },
-    "shadcn-components": {
-      "type": "stdio",
-      "command": "npx",
-      "args": [
-        "@jpisnice/shadcn-ui-mcp-server"
-      ]
-    },
-    "chrome-devtools": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "chrome-devtools-mcp@latest"
-      ]
-    },
     "MongoDB-local": {
       "command": "docker",
       "args": [
@@ -80,26 +30,6 @@
         "MDB_MCP_CONNECTION_STRING=mongodb://spainaikikai_user:spainaikikai_password@localhost:27017/spainaikikai?authSource=spainaikikai",
         "mongodb/mongodb-mcp-server:latest"
       ]
-    },
-    "MariaDB": {
-      "command": "npx",
-      "args": [
-        "mariadb-mcp-server"
-      ],
-      "env": {
-        "MARIADB_HOST": "localhost",
-        "MARIADB_PORT": "3306",
-        "MARIADB_USER": "spainaikikai",
-        "MARIADB_PASSWORD": "SpainAikikai",
-        "MARIADB_DATABASE": "spainaikikai",
-        "MARIADB_ALLOW_INSERT": "false",
-        "MARIADB_ALLOW_UPDATE": "false",
-        "MARIADB_ALLOW_DELETE": "false",
-        "MARIADB_TIMEOUT_MS": "10000",
-        "MARIADB_ROW_LIMIT": "1000000"
-      },
-      "disabled": false,
-      "autoApprove": []
     }
   }
 }
