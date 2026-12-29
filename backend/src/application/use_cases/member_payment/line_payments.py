@@ -2,7 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from typing import Dict, Iterable, List, Optional
 
 from src.application.ports.payment_repository import PaymentRepositoryPort
 from src.domain.entities.member_payment import MemberPayment
@@ -17,12 +17,18 @@ class LinePayment:
     imported: bool = False
 
 
+async def payments_by_id(
+    payment_ids: Iterable[Optional[str]], payment_repository: PaymentRepositoryPort
+) -> Dict[str, Payment]:
+    ids = list({payment_id for payment_id in payment_ids if payment_id})
+    found = await asyncio.gather(*(payment_repository.find_by_id(payment_id) for payment_id in ids))
+    return {payment_id: payment for payment_id, payment in zip(ids, found) if payment}
+
+
 async def line_payments_for(
     lines: List[MemberPayment], payment_repository: PaymentRepositoryPort
 ) -> List[LinePayment]:
-    payment_ids = list({line.payment_id for line in lines if line.payment_id})
-    found = await asyncio.gather(*(payment_repository.find_by_id(pid) for pid in payment_ids))
-    parent_by_id: Dict[str, Payment] = {pid: payment for pid, payment in zip(payment_ids, found) if payment}
+    parent_by_id = await payments_by_id((line.payment_id for line in lines), payment_repository)
     result = []
     for line in lines:
         parent = parent_by_id.get(line.payment_id)
@@ -39,5 +45,4 @@ def charged_year(line: MemberPayment, line_payment: LinePayment) -> int:
     """Calendar year a line was charged; an import never stored the day, so it goes by the year it covers."""
     if line_payment.imported:
         return line.payment_year
-    paid_on = line_payment.paid.payment_date if line_payment.paid else None
-    return year_in_spain(paid_on or line.created_at)
+    return year_in_spain((line_payment.paid and line_payment.paid.charged_at) or line.created_at)

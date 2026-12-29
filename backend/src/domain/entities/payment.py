@@ -160,6 +160,11 @@ class Payment:
         return (self.transaction_id or "").startswith(EXCEL_IMPORT_PREFIX)
 
     @property
+    def charged_at(self) -> Optional[datetime]:
+        """When the money really came in, or None if it did not or nobody stored the day."""
+        return self.payment_date if self.status == PaymentStatus.COMPLETED and not self.is_excel_import else None
+
+    @property
     def is_received_by_card(self) -> bool:
         return self.payment_method == PaymentMethod.REDSYS and self.status in (
             PaymentStatus.COMPLETED,

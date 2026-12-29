@@ -8,6 +8,8 @@ from typing import Any
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from src.domain.entities.payment import EXCEL_IMPORT_PREFIX
+
 from .constants import (
     COLL_CLUBS,
     COLL_INSURANCES,
@@ -308,7 +310,7 @@ async def _club_name_map(
 
 async def _ensure_synthetic_transaction(db: AsyncIOMotorDatabase, year: int) -> str:
     """Ensure a synthetic transaction exists for Excel-imported payments and return its _id string."""
-    tx_marker = f"EXCEL_IMPORT_{year}"
+    tx_marker = f"{EXCEL_IMPORT_PREFIX}{year}"
     existing = await db["transactions"].find_one({"transaction_id": tx_marker})
     if existing:
         return str(existing["_id"])
@@ -348,7 +350,7 @@ async def _ensure_club_transaction(
 
     Idempotent on re-run: keyed by transaction_id == EXCEL_IMPORT_{year}_{club_id}.
     """
-    tx_marker = f"EXCEL_IMPORT_{year}_{club_id}"
+    tx_marker = f"{EXCEL_IMPORT_PREFIX}{year}_{club_id}"
     now = datetime.now(timezone.utc)
     payer = club_name or "ASA Excel Import"
     set_fields = {

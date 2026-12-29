@@ -1,12 +1,12 @@
 """Get the insurances the insurance download carries."""
 
-import asyncio
 from typing import List, Optional
 
 from src.application.ports.payment_repository import PaymentRepositoryPort
 from src.application.use_cases.insurance.get_all_insurances_use_case import GetAllInsurancesUseCase
+from src.application.use_cases.member_payment.line_payments import payments_by_id
 from src.domain.entities.insurance import Insurance, InsuranceStatus, InsuranceType, insurance_season_year
-from src.domain.entities.payment import Payment, PaymentStatus
+from src.domain.entities.payment import Payment
 from src.domain.exceptions.insurance import InvalidInsuranceDataError
 from src.domain.spain_time import year_in_spain
 
@@ -38,12 +38,9 @@ class GetInsurancesForExportUseCase:
         if insurance_type == InsuranceType.ACCIDENT:
             return [i for i in insurances if i.start_date and insurance_season_year(i.start_date) == year]
 
-        payment_ids = list({i.payment_id for i in insurances if i.payment_id})
-        found = await asyncio.gather(*(self.payment_repository.find_by_id(pid) for pid in payment_ids))
-        charges = dict(zip(payment_ids, found))
+        charges = await payments_by_id((i.payment_id for i in insurances), self.payment_repository)
         return [i for i in insurances if _paid_year(i, charges.get(i.payment_id)) == year]
 
 
 def _paid_year(insurance: Insurance, charge: Optional[Payment]) -> int:
-    charged = charge and charge.status == PaymentStatus.COMPLETED and not charge.is_excel_import
-    return year_in_spain((charge.payment_date if charged else None) or insurance.created_at)
+    return year_in_spain((charge and charge.charged_at) or insurance.created_at)

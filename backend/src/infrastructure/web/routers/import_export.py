@@ -954,38 +954,22 @@ async def export_payments(
             detail="Solo los super administradores pueden exportar pagos"
         )
 
-    def _make_payment_row(line):
-        payment, member = line.payment, line.member
-        dni = member.dni or ''
-        return type('Row', (), {
-            'club': line.club.name,
-            'first_name': member.first_name,
-            'last_name_1': _split_last_name(member.last_name)[0],
-            'last_name_2': _split_last_name(member.last_name)[1],
-            'dni': '' if dni == 'null' else dni,
-            'payment_type': PAYMENT_TYPE_LABELS.get(payment.payment_type.value, payment.payment_type.value),
-            'concept': payment.concept,
-            'amount': payment.amount,
-            'status': payment.status.value,
-            'payment_year': payment.payment_year,
-        })()
-
-    rows = [_make_payment_row(line) for line in await use_case.execute(year)]
+    lines = await use_case.execute(year)
 
     registry = [
-        ("club", "Club", lambda r: r.club),
-        ("first_name", "Nombre", lambda r: r.first_name),
-        ("last_name_1", "1er Apellido", lambda r: r.last_name_1),
-        ("last_name_2", "2do Apellido", lambda r: r.last_name_2),
-        ("dni", "DNI", lambda r: r.dni),
-        ("payment_type", "Tipo Pago", lambda r: r.payment_type),
-        ("concept", "Concepto", lambda r: r.concept),
-        ("amount", "Monto", lambda r: r.amount),
-        ("status", "Estado", lambda r: r.status),
-        ("payment_year", "Año", lambda r: r.payment_year),
+        ("club", "Club", lambda r: r.club.name),
+        ("first_name", "Nombre", lambda r: r.member.first_name),
+        ("last_name_1", "1er Apellido", lambda r: _split_last_name(r.member.last_name)[0]),
+        ("last_name_2", "2do Apellido", lambda r: _split_last_name(r.member.last_name)[1]),
+        ("dni", "DNI", lambda r: '' if r.member.dni == 'null' else r.member.dni or ''),
+        ("payment_type", "Tipo Pago", lambda r: PAYMENT_TYPE_LABELS[r.payment.payment_type.value]),
+        ("concept", "Concepto", lambda r: r.payment.concept),
+        ("amount", "Monto", lambda r: r.payment.amount),
+        ("status", "Estado", lambda r: r.payment.status.value),
+        ("payment_year", "Año", lambda r: r.payment.payment_year),
     ]
 
-    output = _build_excel("Pagos", registry, rows, columns)
+    output = _build_excel("Pagos", registry, lines, columns)
     filename = f"pagos_export_{year or 'todos'}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
 
     return StreamingResponse(

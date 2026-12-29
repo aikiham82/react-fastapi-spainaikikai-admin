@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { Download, Loader2, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { IconTile } from '@/components/ui/graphic';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { insuranceSeasonYear, seasonLabel } from '@/core/utils/defaultPaymentYear';
 import { useMemberContext } from '@/features/members/hooks/useMemberContext';
 import {
@@ -19,8 +17,8 @@ import {
   type ImportExportKind,
 } from '../data/importExportConfig';
 import { ColumnSelector } from './ColumnSelector';
+import { ALL, FilterSelect } from './FilterSelect';
 import { KindSelect } from './KindSelect';
-import { ALL_YEARS, YearSelect, type YearField } from './YearSelect';
 
 interface ExportSectionProps {
   kinds: ImportExportKind[];
@@ -29,18 +27,24 @@ interface ExportSectionProps {
 const omitPaging = <T extends object>(filters: T): Record<string, unknown> =>
   Object.fromEntries(Object.entries(filters).filter(([key]) => key !== 'limit' && key !== 'offset'));
 
+interface YearField {
+  label: string;
+  allLabel: string;
+  options: { value: string; label: string }[];
+}
+
 const lastFive = (latest: number) => Array.from({ length: 5 }, (_, i) => latest - i);
 
 const calendarYears = (today: Date): YearField => ({
   label: 'Año',
   allLabel: 'Todos',
-  years: lastFive(today.getFullYear()).map((year) => ({ value: year, label: String(year) })),
+  options: lastFive(today.getFullYear()).map((year) => ({ value: String(year), label: String(year) })),
 });
 
 const seasons = (today: Date): YearField => ({
   label: 'Temporada',
   allLabel: 'Todas',
-  years: lastFive(insuranceSeasonYear(today)).map((year) => ({ value: year, label: `Temporada ${seasonLabel(year)}` })),
+  options: lastFive(insuranceSeasonYear(today)).map((year) => ({ value: String(year), label: `Temporada ${seasonLabel(year)}` })),
 });
 
 const yearFieldFor = (kind: ImportExportKind, insuranceType: string | undefined): YearField | null => {
@@ -90,8 +94,8 @@ export function ExportSection({ kinds }: ExportSectionProps) {
   const columnsParam = columns.length < config.columns.length ? columns.join(',') : undefined;
 
   const yearField = yearFieldFor(kind, kindFilters.insurance_type);
-  const year = yearByKind[kind] ?? ALL_YEARS;
-  const yearParam = year === ALL_YEARS ? undefined : Number(year);
+  const year = yearByKind[kind] ?? ALL;
+  const yearParam = year === ALL ? undefined : Number(year);
 
   const download = () => {
     const cleanFilters = Object.fromEntries(Object.entries(kindFilters).filter(([, value]) => value));
@@ -109,37 +113,21 @@ export function ExportSection({ kinds }: ExportSectionProps) {
   const setColumns = (next: string[]) => setColumnsByKind((prev) => ({ ...prev, [kind]: next }));
   const setYear = (value: string) => setYearByKind((prev) => ({ ...prev, [kind]: value }));
   const setFilter = (key: string, value: string) => {
-    setFiltersByKind((prev) => ({ ...prev, [kind]: { ...prev[kind], [key]: value === 'all' ? '' : value } }));
-    if (key === 'insurance_type') setYear(ALL_YEARS);
+    setFiltersByKind((prev) => ({ ...prev, [kind]: { ...prev[kind], [key]: value === ALL ? '' : value } }));
+    if (key === 'insurance_type') setYear(ALL);
   };
 
-  const renderFilter = (filter: ExportFilterConfig) => {
-    const id = `export-${kind}-${filter.key}`;
-    const needsTypeForYear = filter.key === 'insurance_type' && !yearField;
-    return (
-      <div key={filter.key} className="space-y-2">
-        <Label htmlFor={id}>{filter.label}</Label>
-        <Select value={kindFilters[filter.key] || 'all'} onValueChange={(value) => setFilter(filter.key, value)}>
-          <SelectTrigger id={id} aria-describedby={needsTypeForYear ? `${id}-hint` : undefined} className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos</SelectItem>
-            {filter.options.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {needsTypeForYear && (
-          <p id={`${id}-hint`} className="text-sm text-muted-foreground">
-            Elige el tipo de seguro para poder elegir el año
-          </p>
-        )}
-      </div>
-    );
-  };
+  const renderFilter = (filter: ExportFilterConfig) => (
+    <FilterSelect
+      key={filter.key}
+      id={`export-${kind}-${filter.key}`}
+      label={filter.label}
+      options={filter.options}
+      value={kindFilters[filter.key] || ALL}
+      onChange={(value) => setFilter(filter.key, value)}
+      hint={filter.key === 'insurance_type' && !yearField ? 'Elige el tipo de seguro para poder elegir el año' : undefined}
+    />
+  );
 
   const hasMemberFilters = Object.values(omitPaging(memberFilters)).some(Boolean);
 
@@ -159,7 +147,7 @@ export function ExportSection({ kinds }: ExportSectionProps) {
 
       {filtersInSight.map(renderFilter)}
 
-      {yearField && <YearSelect id="export-year" {...yearField} value={year} onChange={setYear} />}
+      {yearField && <FilterSelect id="export-year" {...yearField} value={year} onChange={setYear} />}
 
       {kind === 'members' && hasMemberFilters && (
         <p className="text-sm text-muted-foreground">Se descargan solo los miembros que has filtrado en la lista.</p>
