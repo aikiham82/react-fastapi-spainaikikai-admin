@@ -34,6 +34,7 @@ from src.infrastructure.web.dependencies import (
     get_insurance_repository,
     get_member_payment_repository,
     get_payments_for_export_use_case,
+    get_members_for_export_use_case,
     get_insurances_for_export_use_case,
     get_club_repository
 )
@@ -414,19 +415,15 @@ async def export_member_status_board(
 @router.get("/members/export")
 async def export_members(
     club_id: Optional[str] = Query(None),
+    year: Optional[int] = Query(None, ge=1900, le=2100, description="Only the members of that year"),
     columns: Optional[str] = Query(None, description="Comma-separated column keys to include"),
-    get_all_use_case=Depends(get_all_members_use_case),
+    use_case=Depends(get_members_for_export_use_case),
     club_repo=Depends(get_club_repository),
     ctx: AuthContext = Depends(get_auth_context)
 ):
     """Export members to Excel file. No limit — exports all matching members."""
-    effective_club_id = get_club_filter_ctx(ctx)
-    if effective_club_id is not None:
-        members = await get_all_use_case.execute(0, effective_club_id)
-    elif club_id:
-        members = await get_all_use_case.execute(0, club_id)
-    else:
-        members = await get_all_use_case.execute(0, None)
+    own_club_id = get_club_filter_ctx(ctx)
+    members = await use_case.execute(club_id=club_id if own_club_id is None else own_club_id, year=year)
 
     output = _build_excel("Miembros", _members_columns(await _club_names_by_id(club_repo)), members, columns)
     filename = f"miembros_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"

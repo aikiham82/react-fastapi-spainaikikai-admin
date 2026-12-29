@@ -16,6 +16,7 @@ export interface ExportMembersFilters {
   license_status?: string;
   date_from?: string;
   date_to?: string;
+  year?: number;
   columns?: string;
 }
 

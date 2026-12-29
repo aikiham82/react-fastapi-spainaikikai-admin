@@ -45,7 +45,7 @@ const seasons = (today: Date): YearField => ({
 
 const yearFieldFor = (kind: ImportExportKind, insuranceType: string | undefined): YearField | null => {
   const today = new Date();
-  if (kind === 'payments') return calendarYears(today);
+  if (kind === 'payments' || kind === 'members') return calendarYears(today);
   if (kind === 'insurances' && insuranceType === 'accident') return seasons(today);
   if (kind === 'insurances' && insuranceType === 'civil_liability') return calendarYears(today);
   return null;
@@ -96,7 +96,7 @@ export function ExportSection({ kinds }: ExportSectionProps) {
   const download = () => {
     const cleanFilters = Object.fromEntries(Object.entries(kindFilters).filter(([, value]) => value));
     if (kind === 'members') {
-      exportMembers.mutate({ ...omitPaging(memberFilters), columns: columnsParam });
+      exportMembers.mutate({ ...omitPaging(memberFilters), year: yearParam, columns: columnsParam });
     } else if (kind === 'licenses') {
       exportLicenses.mutate({ ...cleanFilters, columns: columnsParam });
     } else if (kind === 'insurances') {

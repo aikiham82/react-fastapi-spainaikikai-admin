@@ -15,7 +15,7 @@ implemented_by:
       name: "Claude Opus"
       version: "5.6"
 last_implementation_at: "2026-12-29T12:30:00Z"
-has_completed_all_phases: false
+has_completed_all_phases: true
 ---
 
 # Choose the year of the Excel downloads
@@ -104,8 +104,8 @@ No change to collections and no migration.
 
 ## Phase 3: members
 
-- [ ] `backend/tests/api/test_members_export_year.py`: joined in 2026 is not in 2025 unless they paid 2025, deregistered only in the years paid, a club admin never gets another club's members, no year returns everybody
-- [ ] `GetMembersForExportUseCase`, router and selector
-- [ ] `docs/domain/payment-cycles.md`: the downloads go by the day charged, the Pagos screen by `payment_year`
-- [ ] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
+- [x] `backend/tests/api/test_members_export_year.py`: joined in 2026 is not in 2025 unless they paid 2025, deregistered only in the years paid, a club admin never gets another club's members, no year returns everybody
+- [x] `GetMembersForExportUseCase`, router and selector
+- [x] `docs/domain/payment-cycles.md`: the downloads go by the day charged, the Pagos screen by `payment_year`
+- [x] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.

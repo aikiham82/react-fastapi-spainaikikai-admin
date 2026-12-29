@@ -168,5 +168,30 @@ describe('ImportExportPage', () => {
       await downloadExcel()
       expect(exportInsurancesMutate).toHaveBeenLastCalledWith({ insurance_type: 'civil_liability', year: undefined, columns: undefined })
     })
+
+    it('lets a club download the members of a year, starting at everybody', async () => {
+      isSuperAdmin.value = false
+      renderWithQuery(<ImportExportPage />)
+      expect(screen.getByRole('combobox', { name: 'Año' })).toHaveTextContent('Todos')
+      await downloadExcel()
+      expect(exportMutate).toHaveBeenLastCalledWith({ year: undefined, columns: undefined })
+
+      await choose('Año', '2025')
+      await downloadExcel()
+      expect(exportMutate).toHaveBeenLastCalledWith({ year: 2025, columns: undefined })
+    })
+
+    it('keeps each download on its own year', async () => {
+      renderWithQuery(<ImportExportPage />)
+      await choose('Año', '2024')
+      await choose('¿Qué quieres descargar?', 'Pagos')
+      expect(screen.getByRole('combobox', { name: 'Año' })).toHaveTextContent('2026')
+    })
+
+    it('offers no year for the licences', async () => {
+      renderWithQuery(<ImportExportPage />)
+      await choose('¿Qué quieres descargar?', 'Licencias')
+      expect(screen.queryByRole('combobox', { name: 'Año' })).not.toBeInTheDocument()
+    })
   })
 })
