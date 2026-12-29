@@ -87,7 +87,12 @@ def client_as(use_cases):
         app.dependency_overrides = {
             get_auth_context: lambda: ctx,
             get_member_repository: lambda: MembersByClub(),
-            get_member_payment_repository: lambda: SimpleNamespace(find_by_id=AsyncMock(side_effect=LINES.get)),
+            get_member_payment_repository: lambda: SimpleNamespace(
+                find_by_id=AsyncMock(side_effect=LINES.get),
+                find_by_payment_id=AsyncMock(side_effect=lambda payment_id: [
+                    stored for stored in LINES.values() if stored.payment_id == payment_id
+                ]),
+            ),
             get_payment_repository: lambda: SimpleNamespace(find_by_id=AsyncMock(side_effect=PAYMENTS.get)),
             get_list_club_member_payments_use_case: lambda: use_cases.list_club,
             get_update_member_payment_use_case: lambda: use_cases.update_line,
@@ -125,6 +130,14 @@ OK = {"list": 200, "update_line": 200, "delete_line": 204, "manual": 201,
 
 def test_a_club_admin_changes_their_own_clubs_payments(client_as):
     assert calls(client_as(club_admin()), "mp-own", "pay-own", OWN_CLUB, OWN_MEMBER) == OK
+
+
+def test_a_club_admin_cannot_delete_a_payment_whose_member_is_now_in_another_club(client_as, use_cases, monkeypatch):
+    monkeypatch.setitem(LINES, "mp-moved", line("mp-moved", FOREIGN_MEMBER, "pay-own"))
+
+    assert client_as(club_admin()).delete("/api/v1/payments/pay-own").status_code == 403
+    use_cases.delete_payment.execute.assert_not_awaited()
+    assert client_as(super_admin()).delete("/api/v1/payments/pay-own").status_code == 204
 
 
 def test_a_club_admin_cannot_change_a_lines_amount(client_as, use_cases):

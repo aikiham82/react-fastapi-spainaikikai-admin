@@ -9,6 +9,7 @@ from src.application.ports.license_repository import LicenseRepositoryPort
 from src.application.ports.member_payment_repository import MemberPaymentRepositoryPort
 from src.application.use_cases.insurance.generate_insurance_from_payment_use_case import GenerateInsuranceFromPaymentUseCase
 from src.application.use_cases.license.generate_licenses_from_payment_use_case import GenerateLicensesFromPaymentUseCase
+from src.application.use_cases.payment.one_change_at_a_time import one_change_at_a_time
 from src.application.use_cases.payment.paid_titles import paid_titles_by_member
 from src.domain.entities.member_payment import TITLE_PAYMENT_TYPES, MemberPayment, MemberPaymentType
 
@@ -36,6 +37,16 @@ class GenerateLicensesAndInsuranceFromPaymentUseCase:
         self.member_payment_repository = member_payment_repository
 
     async def execute(
+        self,
+        member_payments: List[MemberPayment],
+        payment_id: str,
+        payment_year: int,
+        paid_at: datetime,
+    ) -> None:
+        async with one_change_at_a_time:
+            await self._generate(member_payments, payment_id, payment_year, paid_at)
+
+    async def _generate(
         self,
         member_payments: List[MemberPayment],
         payment_id: str,

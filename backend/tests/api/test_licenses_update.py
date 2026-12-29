@@ -151,3 +151,19 @@ def test_editing_a_pending_licence_category_keeps_it_pending(client_as, stored):
     edit(client_as, {"age_category": "infantil"})
 
     assert stored["licence"].status == LicenseStatus.PENDING
+
+
+def test_a_date_set_by_hand_is_the_one_a_deleted_payment_goes_back_to(client_as, stored):
+    stored["licence"] = licence(expiration_before_payments=PAST)
+
+    edit(client_as, {"expiration_date": "2029-12-31T00:00:00"})
+
+    assert stored["licence"].expiration_before_payments == datetime(2029, 12, 31)
+
+
+def test_an_edit_that_repeats_the_date_keeps_what_it_had_before_the_payments(client_as, stored):
+    stored["licence"] = licence(expiration_before_payments=PAST)
+
+    edit(client_as, {"grade": "2º Kyu", "expiration_date": FUTURE.isoformat()})
+
+    assert stored["licence"].expiration_before_payments == PAST

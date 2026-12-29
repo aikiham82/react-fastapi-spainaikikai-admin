@@ -162,4 +162,12 @@ class MemberPaymentUpdateRequest(BaseModel):
     concept: Optional[str] = Field(default=None, max_length=MAX_CONCEPT_LENGTH)
     amount: Optional[Money] = None
     status: Optional[str] = None
-    payment_year: Optional[int] = Field(default=None, ge=2000, le=2100)
+    payment_year: Optional[int] = Field(default=None, ge=2000)
+
+    @field_validator("payment_year")
+    @classmethod
+    def validate_payment_year(cls, v: Optional[int]) -> Optional[int]:
+        next_year = datetime.utcnow().year + 1
+        if v is not None and v > next_year:
+            raise ValueError(f"El año no puede ser posterior a {next_year}")
+        return v

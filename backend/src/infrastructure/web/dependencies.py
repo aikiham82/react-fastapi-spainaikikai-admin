@@ -458,6 +458,8 @@ def get_delete_payment_use_case() -> DeletePaymentUseCase:
         payment_repository=get_payment_repository(),
         member_payment_repository=get_member_payment_repository(),
         invoice_repository=get_invoice_repository(),
+        license_repository=get_license_repository(),
+        insurance_repository=get_insurance_repository(),
     )
 
 
@@ -516,6 +518,8 @@ def get_delete_member_payment_use_case() -> DeleteMemberPaymentUseCase:
     return DeleteMemberPaymentUseCase(
         member_payment_repository=get_member_payment_repository(),
         payment_repository=get_payment_repository(),
+        license_repository=get_license_repository(),
+        insurance_repository=get_insurance_repository(),
     )
 
 

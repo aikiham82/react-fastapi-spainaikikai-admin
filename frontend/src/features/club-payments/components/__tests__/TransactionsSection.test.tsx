@@ -210,7 +210,7 @@ describe('TransactionsSection', () => {
   // ─── Test 4: Delete opens ConfirmDeleteDialog ────────────────────────────
   describe('delete action', () => {
     it('opens ConfirmDeleteDialog when the delete (trash) button is clicked', async () => {
-      const payments = [makeMemberPayment()]
+      const payments = [makeMemberPayment({ payment_type: 'titulo_shidoin', payment_year: 2027 })]
 
       const { useClubMemberPaymentsQuery } = await import('../../hooks/queries/useClubPaymentsQueries')
       vi.mocked(useClubMemberPaymentsQuery).mockReturnValue({
@@ -230,6 +230,7 @@ describe('TransactionsSection', () => {
       await waitFor(() => {
         expect(screen.getByRole('alertdialog')).toBeInTheDocument()
       })
+      expect(screen.getByRole('alertdialog')).toHaveTextContent('volverá a vencer cuando vencía antes de pagarlo')
     })
   })
 

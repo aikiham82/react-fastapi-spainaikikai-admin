@@ -812,6 +812,21 @@ class TestPrefillAnnualPaymentUseCase:
         assert "seguro_rc" in member1_assignment.payment_types
         assert len(member1_assignment.payment_types) == 3
 
+    @pytest.mark.parametrize("status, ticked", [(InsuranceStatus.CANCELLED, []), (InsuranceStatus.EXPIRED, [["seguro_rc"]])])
+    async def test_an_annulled_insurance_is_not_offered_ticked(self, use_case, mock_repos, status, ticked):
+        mock_repos["member_repo"].find_by_club_id.return_value = [
+            Member(id="member-1", first_name="Alice", last_name="Wonder", status=MemberStatus.ACTIVE, club_id="club-1")
+        ]
+        mock_repos["license_repo"].find_by_member_ids.return_value = []
+        mock_repos["insurance_repo"].find_by_member_ids.return_value = [
+            Insurance(id="ins-1", member_id="member-1", insurance_type=InsuranceType.CIVIL_LIABILITY,
+                      policy_number="POL001", insurance_company="Insurer A", status=status)
+        ]
+
+        result = await use_case.execute("club-1", 2026)
+
+        assert [assignment.payment_types for assignment in result.member_assignments] == ticked
+
     async def test_prefill_member_without_license_but_with_insurance(self, use_case, mock_repos):
         """Test member who has insurance but no license.
 

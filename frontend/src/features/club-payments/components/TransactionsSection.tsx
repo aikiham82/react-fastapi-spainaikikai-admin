@@ -17,7 +17,7 @@ import { MemberPaymentEditModal } from './MemberPaymentEditModal'
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog'
 import type { MemberPayment } from '@/features/member-payments/data/schemas/member-payment.schema'
 import { formatCurrency } from '@/core/utils/format'
-import { getPaidLabel, getPaidParts, getPaymentTypeLabel, getStatusLabel } from '../utils/payment-labels'
+import { getDeletionConsequence, getPaidLabel, getPaidParts, getPaymentTypeLabel, getStatusLabel } from '../utils/payment-labels'
 import { LineActions } from './LineActions'
 import { useCanChangePaymentLine } from '../hooks/useCanChangePaymentLine'
 
@@ -161,7 +161,9 @@ export function TransactionsSection({ clubId, paymentYear }: TransactionsSection
         onConfirm={handleConfirmDelete}
         isLoading={isDeleting}
         title="Eliminar línea de pago"
-        description="¿Estás seguro de que quieres eliminar esta línea de pago? Esta acción no se puede deshacer."
+        description={`¿Estás seguro de que quieres eliminar esta línea de pago? ${
+          deletingItem ? getDeletionConsequence(deletingItem.payment_type) : ''
+        } Esta acción no se puede deshacer.`}
         requiresForce={false}
       />
     </>

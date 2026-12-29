@@ -28,7 +28,7 @@ const rolePermissions: Record<
     payments: ['read', 'create', 'update', 'delete'],
     invoices: ['read'],
     seminars: ['read', 'create', 'update', 'delete'],
-    insurance: ['read', 'create', 'update'],
+    insurance: ['read'],
     import_export: ['read', 'create', 'update'],
   },
 };
