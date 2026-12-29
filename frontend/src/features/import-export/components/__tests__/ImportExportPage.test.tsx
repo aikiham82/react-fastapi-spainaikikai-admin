@@ -96,8 +96,8 @@ describe('ImportExportPage', () => {
       return screen.getAllByRole('option').map((option) => option.textContent)
     }
 
-    it('offers next year once its season is open', async () => {
-      expect(await openPaymentYears(new Date(2026, 11, 29))).toEqual(['2027', '2026', '2025', '2024', '2023'])
+    it('adds next year once its season is open', async () => {
+      expect(await openPaymentYears(new Date(2026, 11, 29))).toEqual(['2027', '2026', '2025', '2024', '2023', '2022'])
     })
 
     it('starts at the current year before the next season opens', async () => {

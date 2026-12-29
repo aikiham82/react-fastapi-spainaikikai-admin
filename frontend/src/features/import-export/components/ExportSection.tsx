@@ -40,7 +40,7 @@ export function ExportSection({ kinds }: ExportSectionProps) {
   const today = new Date();
   const currentYear = today.getFullYear();
   const latestYear = defaultPaymentYear(today);
-  const paymentYears = Array.from({ length: 5 }, (_, i) => latestYear - i);
+  const paymentYears = Array.from({ length: latestYear - currentYear + 5 }, (_, i) => latestYear - i);
 
   const [columnsByKind, setColumnsByKind] = useState<Record<ImportExportKind, string[]>>({
     members: allColumnKeys('members'),
