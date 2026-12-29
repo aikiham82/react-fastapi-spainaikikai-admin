@@ -34,6 +34,7 @@ MEMBERS = [
     member("newcomer-paid-2025", datetime(2026, 3, 1)),
     member("newcomer-owes-2025", datetime(2026, 3, 1)),
     member("without-join-date", None, created_at=datetime(2025, 5, 1)),
+    member("suspended", datetime(2024, 3, 1), status=MemberStatus.SUSPENDED),
     member("left-paid-2025", datetime(2024, 3, 1), status=MemberStatus.INACTIVE),
     member("left", datetime(2024, 3, 1), status=MemberStatus.INACTIVE),
     member("other-club", datetime(2024, 3, 1), club_id=OTHER_CLUB),

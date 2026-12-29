@@ -19,7 +19,9 @@ from src.infrastructure.web.dependencies import (
     get_all_members_use_case,
     get_auth_context,
     get_club_repository,
+    get_member_payment_repository,
     get_member_repository,
+    get_payment_repository,
 )
 from src.infrastructure.web.routers.import_export import router
 from tests.api.callers import OWN_CLUB, super_admin
@@ -47,6 +49,8 @@ def client(club_repository) -> TestClient:
         get_auth_context: lambda: super_admin(),
         get_club_repository: lambda: club_repository,
         get_member_repository: lambda: member_repository,
+        get_member_payment_repository: lambda: None,
+        get_payment_repository: lambda: None,
         get_all_members_use_case: lambda: SimpleNamespace(execute=AsyncMock(return_value=[MEMBER])),
         get_all_licenses_use_case: lambda: SimpleNamespace(execute=AsyncMock(return_value=[LICENSE])),
         get_all_insurances_use_case: lambda: SimpleNamespace(execute=AsyncMock(return_value=[INSURANCE])),

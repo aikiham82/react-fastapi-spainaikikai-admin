@@ -73,13 +73,18 @@ def members():
 
 
 @pytest.fixture
-def client_as(members):
+def get_all():
+    return SimpleNamespace(execute=AsyncMock(return_value=INSURANCES))
+
+
+@pytest.fixture
+def client_as(members, get_all):
     def build(ctx) -> TestClient:
         app = FastAPI()
         app.include_router(router, prefix="/api/v1")
         app.dependency_overrides = {
             get_auth_context: lambda: ctx,
-            get_all_insurances_use_case: lambda: SimpleNamespace(execute=AsyncMock(return_value=INSURANCES)),
+            get_all_insurances_use_case: lambda: get_all,
             get_member_repository: lambda: members,
             get_club_repository: lambda: SimpleNamespace(find_all=AsyncMock(return_value=[])),
             get_payment_repository: lambda: SimpleNamespace(find_by_id=AsyncMock(side_effect=CHARGES.get)),
@@ -123,6 +128,12 @@ def test_an_rc_without_a_real_charge_goes_by_the_day_it_was_created(client):
 
 def test_the_status_still_applies(client):
     assert exported(client, insurance_type="accident", year=2027, status="cancelled") == {"annulled"}
+
+
+def test_the_club_still_applies(client, get_all):
+    exported(client, insurance_type="accident", year=2027, club_id=OWN_CLUB)
+
+    assert OWN_CLUB in [*get_all.execute.await_args.args, *get_all.execute.await_args.kwargs.values()]
 
 
 def test_without_a_year_every_insurance_is_exported(client):

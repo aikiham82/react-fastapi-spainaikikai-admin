@@ -943,6 +943,7 @@ PAYMENT_TYPE_FROM_LABEL.update({k: k for k in PAYMENT_TYPE_LABELS})
 @router.get("/payments/export")
 async def export_payments(
     year: Optional[int] = Query(None, ge=1900, le=2100, description="Calendar year the payments were charged in"),
+    payment_year: Optional[int] = Query(None, ge=1900, le=2100, deprecated=True, description="Old name of year"),
     columns: Optional[str] = Query(None, description="Comma-separated column keys to include"),
     use_case=Depends(get_payments_for_export_use_case),
     ctx: AuthContext = Depends(get_auth_context)
@@ -954,6 +955,7 @@ async def export_payments(
             detail="Solo los super administradores pueden exportar pagos"
         )
 
+    year = year or payment_year
     lines = await use_case.execute(year)
 
     registry = [
