@@ -1,0 +1,87 @@
+---
+name: "Deleting a payment undoes what it gave"
+description: "Deleting a paid title or insurance line takes back the title and the insurance it granted, and only the federation creates, edits or deletes insurances by hand"
+created_at: "2026-12-29T09:00:00Z"
+
+created_by:
+  tool: "Claude Code"
+  model:
+    name: "Claude Opus"
+    version: "5.6"
+    reasoning_effort: "low"
+---
+
+# Deleting a payment undoes what it gave
+
+## Goal
+Two holes let a club keep something it did not pay for:
+
+1. Deleting a paid title line, or its whole transaction, leaves the title and the RC in force.
+2. `POST /insurances` and `PUT /insurances/{id}` let a club admin create or reshape an insurance in force with no payment.
+
+**Out of scope (owner, 2026-12-29):** Kyu and Dan licences keep today's rule (in force until their date, shown as unpaid, agreed with the secretary on 2026-11-24); refunding a payment and marking a line as pending; giving back a title that a Dan payment removed; the 3 licences and 3 insurances already in production without their payment.
+
+## Context: real cases (production, 2026-12-28)
+
+| Title licences last touched by a payment | Count |
+|---|---|
+| Renewed by the payment, grade and title | 15 |
+| Created by the payment, title only | 6 |
+| Created by the payment, grade and title | 2 |
+
+Insurances created by a payment: 163 accident, 25 RC. Eight annulled insurances have no payment behind them.
+
+## Rules
+
+| Deleted line | Result |
+|---|---|
+| Title that renewed a licence | The title stays and expires on 31 December of the year before the line's |
+| Title that created the licence | The title goes; a licence that is only the title is annulled |
+| Title, with another completed title line for that year or a later one | Kept, now tied to that other payment |
+| Title already renewed by a later payment | Untouched |
+| Title or insurance line whose insurance came from that payment | Annulled, unless another completed line covers that type and season; then it is tied to that payment |
+| Anything else | Untouched |
+
+What was granted is taken back **before** the line is deleted, so a failure half way leaves a payment to delete again and never a title without one.
+
+## Public contracts
+
+**Use cases**
+- New `take_back_what_it_gave(line, member_payments, licences, insurances)` in `use_cases/payment/`.
+- `DeleteMemberPaymentUseCase` and `DeletePaymentUseCase` receive the licence and insurance repositories. Same `execute`.
+
+**Domain**
+- New `License.give_up_title()`: annuls a title-only licence, else drops the title.
+
+**HTTP**
+- `DELETE /member-payments/{id}` and `DELETE /payments/{id}`: same request and response.
+- `POST`, `PUT` and `DELETE /insurances`: `403` for a club admin.
+- `GET /members/status-board`: an annulled insurance whose payment was deleted is no longer reported in `*_insurance_id`, so ticking it opens a payment instead of reactivating it for free.
+
+**Spanish copy**
+- Deleting a title: "Si este pago le dio el título, lo perderá; si solo lo renovó, volverá a vencer el 31/12 del año anterior. El seguro RC incluido se anulará."
+- Deleting an insurance: "El seguro que se dio de alta con este pago se anulará."
+
+## Phase 1: deleting a payment takes back the title and the insurance
+
+- [ ] Tests of every row in *Rules*, for a line and for a whole transaction
+- [ ] `take_back_what_it_gave`, wired into both use cases and `dependencies.py`
+- [ ] Status board: an annulled insurance without its payment is paid again, not reactivated
+- [ ] Confirmation copy in the club payments, the member history and the status board, with tests
+- [ ] `docs/domain/payment-cycles.md`
+- [ ] Verify typechecking, linting and tests. Fix issues if any
+- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval
+
+## Phase 2: only the federation writes insurances by hand
+
+- [ ] Tests: a club admin gets `403` on create, edit and delete, and still reads its own
+- [ ] `require_super_admin` on the three routes
+- [ ] The club admin loses `create` and `update` on `insurance` in `usePermissions`, with tests; "Renovar" stays
+- [ ] `docs/domain/roles-and-permissions.md`
+- [ ] Verify typechecking, linting and tests. Fix issues if any
+- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval
+
+## Next step
+Implement Phase 1.
+
+Plan powered by [Codely](https://codely.com) 🧾
