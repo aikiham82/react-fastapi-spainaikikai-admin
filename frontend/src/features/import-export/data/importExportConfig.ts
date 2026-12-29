@@ -60,6 +60,7 @@ const INSURANCE_COLUMNS: ColumnOption[] = [
   { key: 'insurance_company', label: 'Compañía' },
   { key: 'coverage_amount', label: 'Cobertura' },
   { key: 'status', label: 'Estado' },
+  { key: 'issue_date', label: 'Fecha de emisión' },
   { key: 'start_date', label: 'Fecha de inicio' },
   { key: 'end_date', label: 'Fecha de fin' },
 ];
@@ -74,6 +75,7 @@ const PAYMENT_COLUMNS: ColumnOption[] = [
   { key: 'concept', label: 'Concepto' },
   { key: 'amount', label: 'Monto' },
   { key: 'status', label: 'Estado' },
+  { key: 'paid_at', label: 'Fecha de pago' },
   { key: 'payment_year', label: 'Año' },
 ];
 
