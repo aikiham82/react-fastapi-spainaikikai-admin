@@ -110,6 +110,7 @@ describe('ImportExportPage', () => {
       const yearSelect = screen.getByRole('combobox', { name: 'Año' })
       expect(yearSelect.closest('details')).toBeNull()
       expect(yearSelect).toHaveTextContent('2026')
+      expect(yearSelect).toHaveAccessibleDescription('Pagos cobrados en ese año. La columna «Año» del Excel es el año que cubre cada pago.')
       expect(await optionsOf('Año')).toEqual(['Todos', '2026', '2025', '2024', '2023', '2022'])
     })
 
@@ -131,7 +132,7 @@ describe('ImportExportPage', () => {
 
       const typeSelect = screen.getByRole('combobox', { name: 'Tipo de seguro' })
       expect(typeSelect.closest('details')).toBeNull()
-      expect(typeSelect).toHaveAccessibleDescription('Elige el tipo de seguro para poder elegir el año')
+      expect(typeSelect).toHaveAccessibleDescription('Elige un tipo para filtrar por año o temporada')
       expect(screen.queryByRole('combobox', { name: /^(Año|Temporada)$/ })).not.toBeInTheDocument()
     })
 
@@ -139,12 +140,13 @@ describe('ImportExportPage', () => {
       renderWithQuery(<ImportExportPage />)
       await choose('¿Qué quieres descargar?', 'Seguros')
       await choose('Tipo de seguro', 'Accidente')
-      expect(screen.queryByText('Elige el tipo de seguro para poder elegir el año')).not.toBeInTheDocument()
+      expect(screen.queryByText('Elige un tipo para filtrar por año o temporada')).not.toBeInTheDocument()
       expect(await optionsOf('Temporada')).toEqual([
         'Todas', 'Temporada 2026-27', 'Temporada 2025-26', 'Temporada 2024-25', 'Temporada 2023-24', 'Temporada 2022-23',
       ])
 
       await choose('Tipo de seguro', 'Responsabilidad civil')
+      expect(screen.getByRole('combobox', { name: 'Año' })).toHaveAccessibleDescription('Por el año en que se pagó o, si no consta el pago, en que se registró.')
       expect(await optionsOf('Año')).toEqual(['Todos', '2026', '2025', '2024', '2023', '2022'])
     })
 
@@ -173,6 +175,7 @@ describe('ImportExportPage', () => {
       isSuperAdmin.value = false
       renderWithQuery(<ImportExportPage />)
       expect(screen.getByRole('combobox', { name: 'Año' })).toHaveTextContent('Todos')
+      expect(screen.getByRole('combobox', { name: 'Año' })).toHaveAccessibleDescription('Quienes eran miembros ese año, no solo las altas nuevas.')
       await downloadExcel()
       expect(exportMutate).toHaveBeenLastCalledWith({ year: undefined, columns: undefined })
 

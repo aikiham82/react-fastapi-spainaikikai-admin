@@ -19,7 +19,7 @@ export function KindSelect({ id, label, kinds, value, onChange }: KindSelectProp
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
       <Select value={value} onValueChange={(next) => onChange(next as ImportExportKind)}>
-        <SelectTrigger id={id} className="w-full sm:max-w-xs">
+        <SelectTrigger id={id} className="min-h-11 w-full sm:max-w-xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

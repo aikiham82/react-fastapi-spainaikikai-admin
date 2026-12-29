@@ -20,7 +20,7 @@ export function FilterSelect({ id, label, allLabel = 'Todos', options, value, on
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} aria-describedby={hint ? hintId : undefined} className="w-full">
+        <SelectTrigger id={id} aria-describedby={hint ? hintId : undefined} className="min-h-11 w-full sm:max-w-xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

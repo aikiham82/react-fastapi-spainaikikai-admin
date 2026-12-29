@@ -31,14 +31,16 @@ interface YearField {
   label: string;
   allLabel: string;
   options: { value: string; label: string }[];
+  hint?: string;
 }
 
 const lastFive = (latest: number) => Array.from({ length: 5 }, (_, i) => latest - i);
 
-const calendarYears = (today: Date): YearField => ({
+const calendarYears = (today: Date, hint: string): YearField => ({
   label: 'Año',
   allLabel: 'Todos',
   options: lastFive(today.getFullYear()).map((year) => ({ value: String(year), label: String(year) })),
+  hint,
 });
 
 const seasons = (today: Date): YearField => ({
@@ -49,9 +51,11 @@ const seasons = (today: Date): YearField => ({
 
 const yearFieldFor = (kind: ImportExportKind, insuranceType: string | undefined): YearField | null => {
   const today = new Date();
-  if (kind === 'payments' || kind === 'members') return calendarYears(today);
+  if (kind === 'payments') return calendarYears(today, 'Pagos cobrados en ese año. La columna «Año» del Excel es el año que cubre cada pago.');
+  if (kind === 'members') return calendarYears(today, 'Quienes eran miembros ese año, no solo las altas nuevas.');
   if (kind === 'insurances' && insuranceType === 'accident') return seasons(today);
-  if (kind === 'insurances' && insuranceType === 'civil_liability') return calendarYears(today);
+  if (kind === 'insurances' && insuranceType === 'civil_liability')
+    return calendarYears(today, 'Por el año en que se pagó o, si no consta el pago, en que se registró.');
   return null;
 };
 
@@ -125,7 +129,7 @@ export function ExportSection({ kinds }: ExportSectionProps) {
       options={filter.options}
       value={kindFilters[filter.key] || ALL}
       onChange={(value) => setFilter(filter.key, value)}
-      hint={filter.key === 'insurance_type' && !yearField ? 'Elige el tipo de seguro para poder elegir el año' : undefined}
+      hint={filter.key === 'insurance_type' && !yearField ? 'Elige un tipo para filtrar por año o temporada' : undefined}
     />
   );
 
