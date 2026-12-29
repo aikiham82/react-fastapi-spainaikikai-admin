@@ -137,6 +137,9 @@ from src.application.use_cases.payment.confirm_payment_received_use_case import 
 from src.application.use_cases.payment.update_member_payment_use_case import UpdateMemberPaymentUseCase
 from src.application.use_cases.payment.delete_member_payment_use_case import DeleteMemberPaymentUseCase
 from src.application.use_cases.member_payment.get_club_member_payments_use_case import GetClubMemberPaymentsUseCase
+from src.application.use_cases.member_payment.get_payments_for_export_use_case import GetPaymentsForExportUseCase
+from src.application.use_cases.member.get_members_for_export_use_case import GetMembersForExportUseCase
+from src.application.use_cases.insurance.get_insurances_for_export_use_case import GetInsurancesForExportUseCase
 from src.config.settings import get_app_settings
 
 @lru_cache()
@@ -942,3 +945,31 @@ def get_all_clubs_payment_summary_use_case() -> GetAllClubsPaymentSummaryUseCase
         club_repository=get_club_repository(),
         member_repository=get_member_repository()
     )
+
+
+def get_payments_for_export_use_case(
+    club_repository=Depends(get_club_repository),
+    member_repository=Depends(get_member_repository),
+    member_payment_repository=Depends(get_member_payment_repository),
+    payment_repository=Depends(get_payment_repository),
+) -> GetPaymentsForExportUseCase:
+    """Get payments for export use case."""
+    return GetPaymentsForExportUseCase(
+        club_repository, member_repository, member_payment_repository, payment_repository
+    )
+
+
+def get_insurances_for_export_use_case(
+    get_all_insurances=Depends(get_all_insurances_use_case),
+    payment_repository=Depends(get_payment_repository),
+) -> GetInsurancesForExportUseCase:
+    """Get insurances for export use case."""
+    return GetInsurancesForExportUseCase(get_all_insurances, payment_repository)
+
+
+def get_members_for_export_use_case(
+    get_all_members=Depends(get_all_members_use_case),
+    member_payment_repository=Depends(get_member_payment_repository),
+) -> GetMembersForExportUseCase:
+    """Get members for export use case."""
+    return GetMembersForExportUseCase(get_all_members, member_payment_repository)

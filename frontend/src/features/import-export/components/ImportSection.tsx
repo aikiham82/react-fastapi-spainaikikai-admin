@@ -84,7 +84,7 @@ export function ImportSection({ kinds }: ImportSectionProps) {
     if (kind === 'members') exportMembers.mutate({});
     else if (kind === 'licenses') exportLicenses.mutate({});
     else if (kind === 'insurances') exportInsurances.mutate({});
-    else exportPayments.mutate({ payment_year: new Date().getFullYear() });
+    else exportPayments.mutate({ year: new Date().getFullYear() });
   };
 
   const chooseFile = (selected: File) => {

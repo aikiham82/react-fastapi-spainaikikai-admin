@@ -16,6 +16,7 @@ export interface ExportMembersFilters {
   license_status?: string;
   date_from?: string;
   date_to?: string;
+  year?: number;
   columns?: string;
 }
 
@@ -48,6 +49,7 @@ export interface ExportInsurancesFilters {
   club_id?: string;
   status?: string;
   insurance_type?: string;
+  year?: number;
   columns?: string;
 }
 
@@ -58,6 +60,6 @@ export interface ImportPaymentsRequest {
 }
 
 export interface ExportPaymentsFilters {
-  payment_year: number;
+  year?: number;
   columns?: string;
 }

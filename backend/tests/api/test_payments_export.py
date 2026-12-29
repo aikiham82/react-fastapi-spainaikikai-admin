@@ -50,8 +50,8 @@ def client_for():
     def build(lines: list, transactions: list, ctx=None) -> TestClient:
         found = {payment.id: payment for payment in transactions}
 
-        async def lines_of(member_ids, payment_year):
-            return [item for item in lines if item.member_id in member_ids and item.payment_year == payment_year]
+        async def lines_of(member_ids):
+            return [item for item in lines if item.member_id in member_ids]
 
         async def members_of(club_id):
             return [MEMBERS[club_id]]
@@ -62,7 +62,7 @@ def client_for():
             get_auth_context: lambda: ctx or super_admin(),
             get_club_repository: lambda: SimpleNamespace(find_all=AsyncMock(return_value=CLUBS)),
             get_member_repository: lambda: SimpleNamespace(find_by_club_id=members_of),
-            get_member_payment_repository: lambda: SimpleNamespace(find_by_member_ids_year=lines_of),
+            get_member_payment_repository: lambda: SimpleNamespace(find_by_member_ids=lines_of),
             get_payment_repository: lambda: SimpleNamespace(find_by_id=AsyncMock(side_effect=found.get)),
         }
         return TestClient(app)
@@ -71,7 +71,7 @@ def client_for():
 
 
 def export(client: TestClient):
-    return client.get("/api/v1/import-export/payments/export", params={"payment_year": 2026})
+    return client.get("/api/v1/import-export/payments/export", params={"year": 2026})
 
 
 def exported_column(client: TestClient, header: str) -> list:

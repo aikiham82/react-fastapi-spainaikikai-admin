@@ -118,6 +118,7 @@ export interface ExportFilterConfig {
   key: string;
   label: string;
   options: { value: string; label: string }[];
+  inSight?: boolean;
 }
 
 export const EXPORT_FILTERS: Partial<Record<ImportExportKind, ExportFilterConfig[]>> = {
@@ -160,6 +161,7 @@ export const EXPORT_FILTERS: Partial<Record<ImportExportKind, ExportFilterConfig
     {
       key: 'insurance_type',
       label: 'Tipo de seguro',
+      inSight: true,
       options: [
         { value: 'accident', label: 'Accidente' },
         { value: 'civil_liability', label: 'Responsabilidad civil' },

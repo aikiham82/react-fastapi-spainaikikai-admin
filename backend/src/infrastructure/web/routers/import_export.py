@@ -3,8 +3,7 @@
 import re
 from typing import Optional
 from io import BytesIO
-from datetime import date, datetime, timezone
-from zoneinfo import ZoneInfo
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from fastapi.responses import StreamingResponse
@@ -26,7 +25,6 @@ from src.infrastructure.web.dependencies import (
     get_create_member_use_case,
     get_update_member_use_case,
     get_all_licenses_use_case,
-    get_all_insurances_use_case,
     get_create_license_use_case,
     get_update_license_use_case,
     get_create_insurance_use_case,
@@ -35,16 +33,20 @@ from src.infrastructure.web.dependencies import (
     get_license_repository,
     get_insurance_repository,
     get_member_payment_repository,
-    get_payment_repository,
+    get_payments_for_export_use_case,
+    get_members_for_export_use_case,
+    get_insurances_for_export_use_case,
     get_club_repository
 )
 from src.infrastructure.web.dependencies import get_auth_context
 from src.infrastructure.web.authorization import AuthContext, get_club_filter_ctx, require_club_access, require_super_admin
 from src.infrastructure.web.routers.members import member_status_rows
-from src.application.use_cases.member_payment.line_payments import line_payments_for
 from src.domain.entities.license import LicenseStatus, TechnicalGrade, InstructorCategory, AgeCategory
 from src.domain.entities.insurance import Insurance, InsuranceType, InsuranceStatus
+from src.domain.exceptions.insurance import InvalidInsuranceDataError
+from src.domain.spain_time import date_in_spain
 from src.domain.entities.member_payment import (
+    IMPORTED_PAYMENT_PREFIX,
     PAYMENT_TYPE_LABELS,
     MemberPayment,
     MemberPaymentStatus,
@@ -69,13 +71,6 @@ def _parse_date(value) -> Optional[datetime]:
             except ValueError:
                 continue
     return None
-
-
-_MADRID = ZoneInfo("Europe/Madrid")
-
-
-def _madrid_date(value: Optional[datetime]) -> Optional[date]:
-    return value.replace(tzinfo=timezone.utc).astimezone(_MADRID).date() if value else None
 
 
 SPAIN_NAMES = {'españa', 'espana', 'spain'}
@@ -273,6 +268,10 @@ async def import_members(
     )
 
 
+def _enum_or_none(enum_class, value: Optional[str]):
+    return enum_class(value) if value in {item.value for item in enum_class} else None
+
+
 def _parse_columns(columns: Optional[str]) -> Optional[list]:
     """Parse comma-separated column keys into a list."""
     if not columns:
@@ -419,19 +418,15 @@ async def export_member_status_board(
 @router.get("/members/export")
 async def export_members(
     club_id: Optional[str] = Query(None),
+    year: Optional[int] = Query(None, ge=1900, le=2100, description="Only the members of that year"),
     columns: Optional[str] = Query(None, description="Comma-separated column keys to include"),
-    get_all_use_case=Depends(get_all_members_use_case),
+    use_case=Depends(get_members_for_export_use_case),
     club_repo=Depends(get_club_repository),
     ctx: AuthContext = Depends(get_auth_context)
 ):
     """Export members to Excel file. No limit — exports all matching members."""
-    effective_club_id = get_club_filter_ctx(ctx)
-    if effective_club_id is not None:
-        members = await get_all_use_case.execute(0, effective_club_id)
-    elif club_id:
-        members = await get_all_use_case.execute(0, club_id)
-    else:
-        members = await get_all_use_case.execute(0, None)
+    own_club_id = get_club_filter_ctx(ctx)
+    members = await use_case.execute(club_id=club_id if own_club_id is None else own_club_id, year=year)
 
     output = _build_excel("Miembros", _members_columns(await _club_names_by_id(club_repo)), members, columns)
     filename = f"miembros_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
@@ -545,8 +540,11 @@ async def export_insurances(
     club_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     insurance_type: Optional[str] = Query(None),
+    year: Optional[int] = Query(
+        None, ge=1900, le=2100, description="Season (accident) or calendar year paid (civil liability)"
+    ),
     columns: Optional[str] = Query(None, description="Comma-separated column keys to include"),
-    get_all_use_case=Depends(get_all_insurances_use_case),
+    use_case=Depends(get_insurances_for_export_use_case),
     member_repo=Depends(get_member_repository),
     club_repo=Depends(get_club_repository),
     ctx: AuthContext = Depends(get_auth_context)
@@ -558,21 +556,15 @@ async def export_insurances(
             detail="Solo los super administradores pueden exportar seguros"
         )
 
-    insurances = await get_all_use_case.execute(limit=0, club_id=club_id)
-
-    if status:
-        try:
-            status_enum = InsuranceStatus(status)
-            insurances = [ins for ins in insurances if ins.effective_status == status_enum]
-        except ValueError:
-            pass
-
-    if insurance_type:
-        try:
-            type_enum = InsuranceType(insurance_type)
-            insurances = [ins for ins in insurances if ins.insurance_type == type_enum]
-        except ValueError:
-            pass
+    try:
+        insurances = await use_case.execute(
+            club_id=club_id,
+            status=_enum_or_none(InsuranceStatus, status),
+            insurance_type=_enum_or_none(InsuranceType, insurance_type),
+            year=year,
+        )
+    except InvalidInsuranceDataError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
     member_ids = list(set([ins.member_id for ins in insurances if ins.member_id]))
     member_map = {}
@@ -597,7 +589,7 @@ async def export_insurances(
             'insurance_company': ins.insurance_company or '',
             'coverage_amount': str(ins.coverage_amount) if ins.coverage_amount else '',
             'status': ins.effective_status.value,
-            'issue_date': _madrid_date(ins.created_at),
+            'issue_date': date_in_spain(ins.created_at),
             'start_date': ins.start_date.strftime('%d/%m/%Y') if ins.start_date else '',
             'end_date': ins.end_date.strftime('%d/%m/%Y') if ins.end_date else '',
         })()
@@ -956,12 +948,10 @@ PAYMENT_TYPE_FROM_LABEL.update({k: k for k in PAYMENT_TYPE_LABELS})
 
 @router.get("/payments/export")
 async def export_payments(
-    payment_year: int = Query(..., description="Year to export payments for"),
+    year: Optional[int] = Query(None, ge=1900, le=2100, description="Calendar year the payments were charged in"),
+    payment_year: Optional[int] = Query(None, ge=1900, le=2100, deprecated=True, description="Old name of year"),
     columns: Optional[str] = Query(None, description="Comma-separated column keys to include"),
-    member_payment_repo=Depends(get_member_payment_repository),
-    payment_repo=Depends(get_payment_repository),
-    member_repo=Depends(get_member_repository),
-    club_repo=Depends(get_club_repository),
+    use_case=Depends(get_payments_for_export_use_case),
     ctx: AuthContext = Depends(get_auth_context)
 ):
     """Export payments to Excel. Super admin only."""
@@ -971,63 +961,31 @@ async def export_payments(
             detail="Solo los super administradores pueden exportar pagos"
         )
 
-    clubs = await club_repo.find_all()
+    year = year or payment_year
+    lines = await use_case.execute(year)
 
-    lines = []
-    for club in clubs:
-        if not club.id or not club.is_active:
-            continue
+    def paid_at(line):
+        paid = line.line_payment.paid
+        return paid.payment_date if paid else None
 
-        members = await member_repo.find_by_club_id(club.id)
-        member_map = {m.id: m for m in members if m.id}
-        member_ids = list(member_map.keys())
-
-        if not member_ids:
-            continue
-
-        payments = await member_payment_repo.find_by_member_ids_year(
-            member_ids=member_ids,
-            payment_year=payment_year
-        )
-        lines.extend((payment, member_map.get(payment.member_id), club) for payment in payments)
-
-    line_payments = await line_payments_for([payment for payment, _, _ in lines], payment_repo)
-
-    def _make_payment_row(payment, member, club, paid):
-        dni = (member.dni or '') if member else ''
-        return type('Row', (), {
-            'club': club.name,
-            'first_name': member.first_name if member else '',
-            'last_name_1': _split_last_name(member.last_name if member else '')[0],
-            'last_name_2': _split_last_name(member.last_name if member else '')[1],
-            'dni': '' if dni == 'null' else dni,
-            'payment_type': PAYMENT_TYPE_LABELS.get(payment.payment_type.value, payment.payment_type.value),
-            'concept': payment.concept,
-            'amount': payment.amount,
-            'status': payment.status.value,
-            'paid_at': paid.payment_date if paid else None,
-            'payment_year': payment.payment_year,
-        })()
-
-    rows = [_make_payment_row(*line, line_payment.paid) for line, line_payment in zip(lines, line_payments)]
-    newest_first = sorted(rows, key=lambda r: r.paid_at or datetime.min, reverse=True)
+    newest_first = sorted(lines, key=lambda r: paid_at(r) or datetime.min, reverse=True)
 
     registry = [
-        ("club", "Club", lambda r: r.club),
-        ("first_name", "Nombre", lambda r: r.first_name),
-        ("last_name_1", "1er Apellido", lambda r: r.last_name_1),
-        ("last_name_2", "2do Apellido", lambda r: r.last_name_2),
-        ("dni", "DNI", lambda r: r.dni),
-        ("payment_type", "Tipo Pago", lambda r: r.payment_type),
-        ("concept", "Concepto", lambda r: r.concept),
-        ("amount", "Monto", lambda r: r.amount),
-        ("status", "Estado", lambda r: r.status),
-        ("paid_at", "Fecha Pago", lambda r: _madrid_date(r.paid_at)),
-        ("payment_year", "Año", lambda r: r.payment_year),
+        ("club", "Club", lambda r: r.club.name),
+        ("first_name", "Nombre", lambda r: r.member.first_name),
+        ("last_name_1", "1er Apellido", lambda r: _split_last_name(r.member.last_name)[0]),
+        ("last_name_2", "2do Apellido", lambda r: _split_last_name(r.member.last_name)[1]),
+        ("dni", "DNI", lambda r: '' if r.member.dni == 'null' else r.member.dni or ''),
+        ("payment_type", "Tipo Pago", lambda r: PAYMENT_TYPE_LABELS[r.payment.payment_type.value]),
+        ("concept", "Concepto", lambda r: r.payment.concept),
+        ("amount", "Monto", lambda r: r.payment.amount),
+        ("status", "Estado", lambda r: r.payment.status.value),
+        ("paid_at", "Fecha Pago", lambda r: date_in_spain(paid_at(r)) if paid_at(r) else None),
+        ("payment_year", "Año", lambda r: r.payment.payment_year),
     ]
 
     output = _build_excel("Pagos", registry, newest_first, columns)
-    filename = f"pagos_export_{payment_year}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    filename = f"pagos_export_{year or 'todos'}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
 
     return StreamingResponse(
         output,
@@ -1149,7 +1107,7 @@ async def import_payments(
                 concepto = f"{PAYMENT_TYPE_LABELS.get(payment_type.value, payment_type.value)} {payment_year}"
 
             new_payment = MemberPayment(
-                payment_id=f"import_{datetime.now().strftime('%Y%m%d%H%M%S')}_{idx}",
+                payment_id=f"{IMPORTED_PAYMENT_PREFIX}{datetime.now().strftime('%Y%m%d%H%M%S')}_{idx}",
                 member_id=member.id,
                 payment_year=payment_year,
                 payment_type=payment_type,

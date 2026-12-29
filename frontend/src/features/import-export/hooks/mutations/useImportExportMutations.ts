@@ -6,12 +6,16 @@ import type {
   ExportLicensesFilters,
   ExportInsurancesFilters,
 } from '../../data/schemas/import-export.schema';
+import { seasonLabel } from '@/core/utils/defaultPaymentYear';
 
 // Shape the import endpoints return alongside a failure
 interface ImportErrorLike {
   response?: { data?: { errors?: string[] } };
 }
 import { toast } from 'sonner';
+
+const datedFileName = (...parts: (string | number | undefined)[]): string =>
+  `${[...parts, new Date().toISOString().split('T')[0]].filter(Boolean).join('_')}.xlsx`;
 
 export const useImportMembersMutation = () => {
   const queryClient = useQueryClient();
@@ -40,11 +44,11 @@ export const useImportMembersMutation = () => {
 export const useExportMembersMutation = () => {
   return useMutation({
     mutationFn: (filters?: ExportMembersFilters) => importExportService.exportMembers(filters),
-    onSuccess: (blob: Blob) => {
+    onSuccess: (blob: Blob, variables) => {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `members_export_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.download = datedFileName('members_export', variables?.year);
       link.click();
       window.URL.revokeObjectURL(url);
       toast.success('Datos exportados exitosamente');
@@ -124,11 +128,13 @@ export const useImportInsurancesMutation = () => {
 export const useExportInsurancesMutation = () => {
   return useMutation({
     mutationFn: (filters?: ExportInsurancesFilters) => importExportService.exportInsurances(filters),
-    onSuccess: (blob: Blob) => {
+    onSuccess: (blob: Blob, variables) => {
+      const year = variables?.year;
+      const period = year && variables?.insurance_type === 'accident' ? seasonLabel(year) : year;
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `seguros_export_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.download = datedFileName('seguros_export', period);
       link.click();
       window.URL.revokeObjectURL(url);
       toast.success('Seguros exportados exitosamente');
@@ -170,7 +176,7 @@ export const useExportPaymentsMutation = () => {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `pagos_export_${variables.payment_year}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.download = datedFileName('pagos_export', variables.year ?? 'todos');
       link.click();
       window.URL.revokeObjectURL(url);
       toast.success('Pagos exportados exitosamente');
