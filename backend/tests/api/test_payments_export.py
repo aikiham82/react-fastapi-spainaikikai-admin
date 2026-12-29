@@ -119,5 +119,19 @@ def test_payments_of_every_club_are_sorted_together_newest_first_and_undated_las
     assert [cell.value for cell in exported_column(client, "Concepto")] == ["evening", "morning", "oldest", "undated"]
 
 
+def test_a_payment_loaded_from_the_excel_has_an_empty_date_and_goes_last(client_for):
+    loaded = Payment(
+        id="tx-excel", status=PaymentStatus.COMPLETED, payment_date=datetime(2026, 6, 15, 13, 21),
+        transaction_id="EXCEL_IMPORT_2026_club",
+    )
+    client = client_for(
+        [line("loaded", "tx-excel"), line("charged", "tx")],
+        [loaded, transaction("tx", datetime(2026, 1, 5))],
+    )
+
+    assert [cell.value for cell in exported_column(client, "Concepto")] == ["charged", "loaded"]
+    assert [cell.value for cell in exported_column(client, "Fecha Pago")] == [datetime(2026, 1, 5), None]
+
+
 def test_a_club_admin_cannot_export_payments(client_for):
     assert export(client_for([], [], club_admin())).status_code == status.HTTP_403_FORBIDDEN
