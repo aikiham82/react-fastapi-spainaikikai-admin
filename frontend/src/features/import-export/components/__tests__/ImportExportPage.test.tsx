@@ -3,8 +3,9 @@ import { screen } from '@testing-library/react'
 import { renderWithQuery, userEvent } from '@/test-utils'
 import { ImportExportPage } from '../ImportExportPage'
 
-const { exportMutate, exportPaymentsMutate, isSuperAdmin } = vi.hoisted(() => ({
+const { exportMutate, exportInsurancesMutate, exportPaymentsMutate, isSuperAdmin } = vi.hoisted(() => ({
   exportMutate: vi.fn(),
+  exportInsurancesMutate: vi.fn(),
   exportPaymentsMutate: vi.fn(),
   isSuperAdmin: { value: false },
 }))
@@ -18,7 +19,7 @@ vi.mock('../../hooks/mutations/useImportExportMutations', () => ({
   useImportPaymentsMutation: () => mutation(),
   useExportMembersMutation: () => mutation(exportMutate),
   useExportLicensesMutation: () => mutation(),
-  useExportInsurancesMutation: () => mutation(),
+  useExportInsurancesMutation: () => mutation(exportInsurancesMutate),
   useExportPaymentsMutation: () => mutation(exportPaymentsMutate),
 }))
 
@@ -96,10 +97,8 @@ describe('ImportExportPage', () => {
   })
 
   describe('choosing the year of a download', () => {
-    const today = (day: Date) => vi.useFakeTimers({ toFake: ['Date'], now: day })
-
     beforeEach(() => {
-      today(new Date(2026, 11, 29))
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 29) })
       isSuperAdmin.value = true
     })
     afterEach(() => vi.useRealTimers())
@@ -124,6 +123,50 @@ describe('ImportExportPage', () => {
       await choose('Año', 'Todos')
       await downloadExcel()
       expect(exportPaymentsMutate).toHaveBeenLastCalledWith({ year: undefined, columns: undefined })
+    })
+
+    it('asks for the insurance type before the year', async () => {
+      renderWithQuery(<ImportExportPage />)
+      await choose('¿Qué quieres descargar?', 'Seguros')
+
+      const typeSelect = screen.getByRole('combobox', { name: 'Tipo de seguro' })
+      expect(typeSelect.closest('details')).toBeNull()
+      expect(typeSelect).toHaveAccessibleDescription('Elige el tipo de seguro para poder elegir el año')
+      expect(screen.queryByRole('combobox', { name: /^(Año|Temporada)$/ })).not.toBeInTheDocument()
+    })
+
+    it('offers seasons for accidents and calendar years for RC', async () => {
+      renderWithQuery(<ImportExportPage />)
+      await choose('¿Qué quieres descargar?', 'Seguros')
+      await choose('Tipo de seguro', 'Accidente')
+      expect(screen.queryByText('Elige el tipo de seguro para poder elegir el año')).not.toBeInTheDocument()
+      expect(await optionsOf('Temporada')).toEqual([
+        'Todas', 'Temporada 2026-27', 'Temporada 2025-26', 'Temporada 2024-25', 'Temporada 2023-24', 'Temporada 2022-23',
+      ])
+
+      await choose('Tipo de seguro', 'Responsabilidad civil')
+      expect(await optionsOf('Año')).toEqual(['Todos', '2026', '2025', '2024', '2023', '2022'])
+    })
+
+    it('starts at the season in force before October', async () => {
+      vi.setSystemTime(new Date(2026, 8, 30))
+      renderWithQuery(<ImportExportPage />)
+      await choose('¿Qué quieres descargar?', 'Seguros')
+      await choose('Tipo de seguro', 'Accidente')
+      expect((await optionsOf('Temporada'))[1]).toBe('Temporada 2025-26')
+    })
+
+    it('downloads the chosen season and forgets it when the type changes', async () => {
+      renderWithQuery(<ImportExportPage />)
+      await choose('¿Qué quieres descargar?', 'Seguros')
+      await choose('Tipo de seguro', 'Accidente')
+      await choose('Temporada', 'Temporada 2026-27')
+      await downloadExcel()
+      expect(exportInsurancesMutate).toHaveBeenLastCalledWith({ insurance_type: 'accident', year: 2027, columns: undefined })
+
+      await choose('Tipo de seguro', 'Responsabilidad civil')
+      await downloadExcel()
+      expect(exportInsurancesMutate).toHaveBeenLastCalledWith({ insurance_type: 'civil_liability', year: undefined, columns: undefined })
     })
   })
 })

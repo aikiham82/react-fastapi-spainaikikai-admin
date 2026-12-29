@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { IconTile } from '@/components/ui/graphic';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { insuranceSeasonYear, seasonLabel } from '@/core/utils/defaultPaymentYear';
 import { useMemberContext } from '@/features/members/hooks/useMemberContext';
 import {
   useExportMembersMutation,
@@ -14,11 +15,12 @@ import {
 import {
   EXPORT_FILTERS,
   KIND_CONFIG,
+  type ExportFilterConfig,
   type ImportExportKind,
 } from '../data/importExportConfig';
 import { ColumnSelector } from './ColumnSelector';
 import { KindSelect } from './KindSelect';
-import { ALL_YEARS, YearSelect } from './YearSelect';
+import { ALL_YEARS, YearSelect, type YearField } from './YearSelect';
 
 interface ExportSectionProps {
   kinds: ImportExportKind[];
@@ -28,6 +30,26 @@ const omitPaging = <T extends object>(filters: T): Record<string, unknown> =>
   Object.fromEntries(Object.entries(filters).filter(([key]) => key !== 'limit' && key !== 'offset'));
 
 const lastFive = (latest: number) => Array.from({ length: 5 }, (_, i) => latest - i);
+
+const calendarYears = (today: Date): YearField => ({
+  label: 'Año',
+  allLabel: 'Todos',
+  years: lastFive(today.getFullYear()).map((year) => ({ value: year, label: String(year) })),
+});
+
+const seasons = (today: Date): YearField => ({
+  label: 'Temporada',
+  allLabel: 'Todas',
+  years: lastFive(insuranceSeasonYear(today)).map((year) => ({ value: year, label: `Temporada ${seasonLabel(year)}` })),
+});
+
+const yearFieldFor = (kind: ImportExportKind, insuranceType: string | undefined): YearField | null => {
+  const today = new Date();
+  if (kind === 'payments') return calendarYears(today);
+  if (kind === 'insurances' && insuranceType === 'accident') return seasons(today);
+  if (kind === 'insurances' && insuranceType === 'civil_liability') return calendarYears(today);
+  return null;
+};
 
 const allColumnKeys = (kind: ImportExportKind) => KIND_CONFIG[kind].columns.map((c) => c.key);
 
@@ -39,9 +61,6 @@ export function ExportSection({ kinds }: ExportSectionProps) {
   const exportPayments = useExportPaymentsMutation();
   const { filters: memberFilters } = useMemberContext();
 
-  const currentYear = new Date().getFullYear();
-  const years = lastFive(currentYear).map((year) => ({ value: year, label: String(year) }));
-
   const [columnsByKind, setColumnsByKind] = useState<Record<ImportExportKind, string[]>>({
     members: allColumnKeys('members'),
     licenses: allColumnKeys('licenses'),
@@ -49,11 +68,15 @@ export function ExportSection({ kinds }: ExportSectionProps) {
     payments: allColumnKeys('payments'),
   });
   const [filtersByKind, setFiltersByKind] = useState<Record<string, Record<string, string>>>({});
-  const [year, setYear] = useState(String(currentYear));
+  const [yearByKind, setYearByKind] = useState<Partial<Record<ImportExportKind, string>>>(() => ({
+    payments: String(new Date().getFullYear()),
+  }));
 
   const columns = columnsByKind[kind];
   const config = KIND_CONFIG[kind];
   const filterConfigs = EXPORT_FILTERS[kind] ?? [];
+  const filtersInSight = filterConfigs.filter((filter) => filter.inSight);
+  const optionFilters = filterConfigs.filter((filter) => !filter.inSight);
   const kindFilters = filtersByKind[kind] ?? {};
 
   const mutations = {
@@ -66,6 +89,8 @@ export function ExportSection({ kinds }: ExportSectionProps) {
 
   const columnsParam = columns.length < config.columns.length ? columns.join(',') : undefined;
 
+  const yearField = yearFieldFor(kind, kindFilters.insurance_type);
+  const year = yearByKind[kind] ?? ALL_YEARS;
   const yearParam = year === ALL_YEARS ? undefined : Number(year);
 
   const download = () => {
@@ -75,15 +100,46 @@ export function ExportSection({ kinds }: ExportSectionProps) {
     } else if (kind === 'licenses') {
       exportLicenses.mutate({ ...cleanFilters, columns: columnsParam });
     } else if (kind === 'insurances') {
-      exportInsurances.mutate({ ...cleanFilters, columns: columnsParam });
+      exportInsurances.mutate({ ...cleanFilters, year: yearParam, columns: columnsParam });
     } else {
       exportPayments.mutate({ year: yearParam, columns: columnsParam });
     }
   };
 
   const setColumns = (next: string[]) => setColumnsByKind((prev) => ({ ...prev, [kind]: next }));
-  const setFilter = (key: string, value: string) =>
+  const setYear = (value: string) => setYearByKind((prev) => ({ ...prev, [kind]: value }));
+  const setFilter = (key: string, value: string) => {
     setFiltersByKind((prev) => ({ ...prev, [kind]: { ...prev[kind], [key]: value === 'all' ? '' : value } }));
+    if (key === 'insurance_type') setYear(ALL_YEARS);
+  };
+
+  const renderFilter = (filter: ExportFilterConfig) => {
+    const id = `export-${kind}-${filter.key}`;
+    const needsTypeForYear = filter.key === 'insurance_type' && !yearField;
+    return (
+      <div key={filter.key} className="space-y-2">
+        <Label htmlFor={id}>{filter.label}</Label>
+        <Select value={kindFilters[filter.key] || 'all'} onValueChange={(value) => setFilter(filter.key, value)}>
+          <SelectTrigger id={id} aria-describedby={needsTypeForYear ? `${id}-hint` : undefined} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos</SelectItem>
+            {filter.options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {needsTypeForYear && (
+          <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+            Elige el tipo de seguro para poder elegir el año
+          </p>
+        )}
+      </div>
+    );
+  };
 
   const hasMemberFilters = Object.values(omitPaging(memberFilters)).some(Boolean);
 
@@ -101,9 +157,9 @@ export function ExportSection({ kinds }: ExportSectionProps) {
 
       <KindSelect id="export-kind" label="¿Qué quieres descargar?" kinds={kinds} value={kind} onChange={setKind} />
 
-      {kind === 'payments' && (
-        <YearSelect id="export-year" label="Año" allLabel="Todos" years={years} value={year} onChange={setYear} />
-      )}
+      {filtersInSight.map(renderFilter)}
+
+      {yearField && <YearSelect id="export-year" {...yearField} value={year} onChange={setYear} />}
 
       {kind === 'members' && hasMemberFilters && (
         <p className="text-sm text-muted-foreground">Se descargan solo los miembros que has filtrado en la lista.</p>
@@ -115,28 +171,7 @@ export function ExportSection({ kinds }: ExportSectionProps) {
           Opciones
         </summary>
         <div className="space-y-5 border-t border-border p-4">
-          {filterConfigs.length > 0 && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {filterConfigs.map((filter) => (
-                <div key={filter.key} className="space-y-2">
-                  <Label htmlFor={`export-${kind}-${filter.key}`}>{filter.label}</Label>
-                  <Select value={kindFilters[filter.key] || 'all'} onValueChange={(value) => setFilter(filter.key, value)}>
-                    <SelectTrigger id={`export-${kind}-${filter.key}`} className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Todos</SelectItem>
-                      {filter.options.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ))}
-            </div>
-          )}
+          {optionFilters.length > 0 && <div className="grid gap-4 sm:grid-cols-2">{optionFilters.map(renderFilter)}</div>}
           <ColumnSelector columns={config.columns} selectedKeys={columns} onChange={setColumns} />
         </div>
       </details>

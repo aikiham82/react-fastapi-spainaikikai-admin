@@ -95,12 +95,12 @@ No change to collections and no migration.
 
 ## Phase 2: insurances
 
-- [ ] `backend/tests/api/test_insurances_export_year.py`, one case per insurance row of the matrix, plus: a year without a type is a 400, the status filter still applies
-- [ ] `GetInsurancesForExportUseCase` and router, filtering before the members are read
-- [ ] "Tipo de seguro" leaves "Opciones"; the selector is "Temporada" or "Año" by type, is cleared when the type changes, and is replaced by the hint without a type
-- [ ] Screen tests: the hint, the seasons, the reset
-- [ ] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
+- [x] `backend/tests/api/test_insurances_export_year.py`, one case per insurance row of the matrix, plus: a year without a type is a 400, the status filter still applies
+- [x] `GetInsurancesForExportUseCase` and router, filtering before the members are read
+- [x] "Tipo de seguro" leaves "Opciones"; the selector is "Temporada" or "Año" by type, is cleared when the type changes, and is replaced by the hint without a type
+- [x] Screen tests: the hint, the seasons, the reset
+- [x] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
 
 ## Phase 3: members
 

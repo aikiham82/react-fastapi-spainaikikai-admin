@@ -3,11 +3,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 export const ALL_YEARS = 'all';
 
-interface YearSelectProps {
-  id: string;
+export interface YearField {
   label: string;
   allLabel: string;
   years: { value: number; label: string }[];
+}
+
+interface YearSelectProps extends YearField {
+  id: string;
   value: string;
   onChange: (value: string) => void;
 }

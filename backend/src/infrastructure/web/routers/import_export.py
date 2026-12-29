@@ -25,7 +25,6 @@ from src.infrastructure.web.dependencies import (
     get_create_member_use_case,
     get_update_member_use_case,
     get_all_licenses_use_case,
-    get_all_insurances_use_case,
     get_create_license_use_case,
     get_update_license_use_case,
     get_create_insurance_use_case,
@@ -35,6 +34,7 @@ from src.infrastructure.web.dependencies import (
     get_insurance_repository,
     get_member_payment_repository,
     get_payments_for_export_use_case,
+    get_insurances_for_export_use_case,
     get_club_repository
 )
 from src.infrastructure.web.dependencies import get_auth_context
@@ -42,6 +42,7 @@ from src.infrastructure.web.authorization import AuthContext, get_club_filter_ct
 from src.infrastructure.web.routers.members import member_status_rows
 from src.domain.entities.license import LicenseStatus, TechnicalGrade, InstructorCategory, AgeCategory
 from src.domain.entities.insurance import Insurance, InsuranceType, InsuranceStatus
+from src.domain.exceptions.insurance import InvalidInsuranceDataError
 from src.domain.entities.member_payment import (
     IMPORTED_PAYMENT_PREFIX,
     PAYMENT_TYPE_LABELS,
@@ -263,6 +264,10 @@ async def import_members(
         failed=failed,
         errors=errors
     )
+
+
+def _enum_or_none(enum_class, value: Optional[str]):
+    return enum_class(value) if value in {item.value for item in enum_class} else None
 
 
 def _parse_columns(columns: Optional[str]) -> Optional[list]:
@@ -535,8 +540,11 @@ async def export_insurances(
     club_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     insurance_type: Optional[str] = Query(None),
+    year: Optional[int] = Query(
+        None, ge=1900, le=2100, description="Season (accident) or calendar year paid (civil liability)"
+    ),
     columns: Optional[str] = Query(None, description="Comma-separated column keys to include"),
-    get_all_use_case=Depends(get_all_insurances_use_case),
+    use_case=Depends(get_insurances_for_export_use_case),
     member_repo=Depends(get_member_repository),
     club_repo=Depends(get_club_repository),
     ctx: AuthContext = Depends(get_auth_context)
@@ -548,21 +556,15 @@ async def export_insurances(
             detail="Solo los super administradores pueden exportar seguros"
         )
 
-    insurances = await get_all_use_case.execute(limit=0, club_id=club_id)
-
-    if status:
-        try:
-            status_enum = InsuranceStatus(status)
-            insurances = [ins for ins in insurances if ins.effective_status == status_enum]
-        except ValueError:
-            pass
-
-    if insurance_type:
-        try:
-            type_enum = InsuranceType(insurance_type)
-            insurances = [ins for ins in insurances if ins.insurance_type == type_enum]
-        except ValueError:
-            pass
+    try:
+        insurances = await use_case.execute(
+            club_id=club_id,
+            status=_enum_or_none(InsuranceStatus, status),
+            insurance_type=_enum_or_none(InsuranceType, insurance_type),
+            year=year,
+        )
+    except InvalidInsuranceDataError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
     member_ids = list(set([ins.member_id for ins in insurances if ins.member_id]))
     member_map = {}

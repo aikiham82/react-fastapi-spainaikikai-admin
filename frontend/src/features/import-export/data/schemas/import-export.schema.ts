@@ -48,6 +48,7 @@ export interface ExportInsurancesFilters {
   club_id?: string;
   status?: string;
   insurance_type?: string;
+  year?: number;
   columns?: string;
 }
 
