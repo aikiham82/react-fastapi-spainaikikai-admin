@@ -9,9 +9,13 @@ created_by:
     name: "Claude Opus"
     version: "5.6"
 
-implemented_by: []
-last_implementation_at: null
-has_completed_all_phases: false
+implemented_by:
+  - tool: "Claude Code"
+    model:
+      name: "Claude Opus"
+      version: "5.6"
+last_implementation_at: "2026-12-29T19:20:00Z"
+has_completed_all_phases: true
 ---
 
 # Imported payments have no paid date
@@ -44,11 +48,11 @@ A line loaded from the Excel reads "Sin fecha de pago". Payments charged in the 
 
 ## Phase 1: the day of the load is never shown as a paid date
 
-- [ ] Failing tests: member history, club list endpoint, club list order, payments download
-- [ ] `LinePayment.paid_at`, used by both routes, by the club list order and by the download
-- [ ] `docs/domain/a-payment-line-shows-a-date-only-when-paid.md` covers the Excel load
-- [ ] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
+- [x] Failing tests: member history, club list endpoint, club list order, payments download
+- [x] `LinePayment.paid_at`, used by both routes, by the club list order and by the download
+- [x] `docs/domain/a-payment-line-shows-a-date-only-when-paid.md` covers the Excel load
+- [x] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
 
 ## Out of scope
 
