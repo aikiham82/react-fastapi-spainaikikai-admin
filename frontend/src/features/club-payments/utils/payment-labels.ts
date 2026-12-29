@@ -43,3 +43,15 @@ export const getPaidLabel = (line: MemberPayment): string | null => {
   if (!parts.date) return 'Sin fecha de pago'
   return [`Pagado\u00a0el\u00a0${parts.date}`, parts.method].filter(Boolean).join('\u00a0· ')
 }
+
+export const getTitleDeletionConsequence = (paymentYear: number): string =>
+  `Si este pago le dio el título, lo perderá; si solo lo renovó, volverá a vencer el 31/12/${paymentYear - 1}. ` +
+  'El seguro RC incluido se anulará si no lo cubre otro pago.'
+
+export const getDeletionConsequence = (paymentType: string, paymentYear: number): string => {
+  if (paymentType === 'titulo_shidoin' || paymentType === 'titulo_fukushidoin') return getTitleDeletionConsequence(paymentYear)
+  if (paymentType === 'seguro_accidentes' || paymentType === 'seguro_rc') {
+    return 'El seguro que se dio de alta con este pago se anulará si no lo cubre otro pago.'
+  }
+  return ''
+}

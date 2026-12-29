@@ -184,6 +184,17 @@ describe('MemberStatusBoard paid checkbox', () => {
     expect(payment.deleteMemberPayment).toHaveBeenCalledWith('mp-1');
   });
 
+  it.each([
+    ['dan', /La licencia seguirá en vigor hasta su fecha/],
+    ['shidoin', /Si este pago le dio el título, lo perderá/],
+  ])('unticking the payment of a %s says what happens to it', async (licence_item, warning) => {
+    const user = userEvent.setup();
+    state.rows = [row({ member_id: 'paid', first_name: 'Leo', licence_item })];
+    renderWithProviders(<MemberStatusBoard />);
+    await user.click(checkbox('Leo Example'));
+    expect(within(screen.getByRole('alertdialog')).getByText(warning)).toBeInTheDocument();
+  });
+
   it('a member without club cannot be ticked, since a payment belongs to a club', () => {
     state.rows = [row({ member_id: 'clubless', first_name: 'Iker', club_id: null, club_name: null, license_paid: false })];
     renderWithProviders(<MemberStatusBoard />);

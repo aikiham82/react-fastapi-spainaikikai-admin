@@ -255,7 +255,12 @@ def _licence_item(licences: List[License], birth_date, identified: bool) -> Opti
     return next(iter(items - {"dan"}), "dan")
 
 
-def _insurance_tick_fields(insurances: List[Insurance], today: datetime) -> dict:
+def _insurance_tick_fields(insurances: List[Insurance], payments_in_place: set, today: datetime) -> dict:
+    """The insurance each tick acts on; one annulled because its payment was deleted has to be paid again."""
+    insurances = [
+        i for i in insurances
+        if i.status != InsuranceStatus.CANCELLED or not i.payment_id or (i.member_id, i.payment_id) in payments_in_place
+    ]
     fields = {}
     for prefix, insurance_type in (("accident", InsuranceType.ACCIDENT), ("rc", InsuranceType.CIVIL_LIABILITY)):
         insurance = insurance_within_its_dates(insurances, insurance_type, today)
@@ -273,16 +278,16 @@ async def member_status_rows(
     licences = await license_repo.find_by_member_ids(member_ids, limit=len(member_ids) * 5)
     insurances = await insurance_repo.find_by_member_ids(member_ids)
     clubs = {c.id: c.name for c in await club_repo.find_by_ids(list({m.club_id for m in members if m.club_id}))}
-    lines = await member_payment_repo.find_by_member_ids_year(
-        member_ids, payment_year, status=MemberPaymentStatus.COMPLETED
-    )
     season_year = insurance_season_year(today)
-    season_lines = lines if season_year == payment_year else await member_payment_repo.find_by_member_ids_year(
-        member_ids, season_year, status=MemberPaymentStatus.COMPLETED
-    )
+    lines_by_year = {
+        year: await member_payment_repo.find_by_member_ids_year(member_ids, year, status=MemberPaymentStatus.COMPLETED)
+        for year in {payment_year, season_year, season_year - 1}
+    }
+    lines = lines_by_year[payment_year]
     season_paid_by_member = defaultdict(set)
-    for mp in season_lines:
+    for mp in lines_by_year[season_year]:
         season_paid_by_member[mp.member_id] |= mp.covered_types
+    payments_in_place = {(mp.member_id, mp.payment_id) for paid in lines_by_year.values() for mp in paid}
     licences_by_member = defaultdict(list)
     for lic in licences:
         licences_by_member[lic.member_id].append(lic)
@@ -306,7 +311,7 @@ async def member_status_rows(
             license_paid=m.id in licence_line_by_member,
             license_payment_id=licence_line_by_member.get(m.id),
             licence_item=_licence_item(licences_by_member[m.id], m.birth_date, bool(m.dni)),
-            **_insurance_tick_fields(insurances_by_member[m.id], today),
+            **_insurance_tick_fields(insurances_by_member[m.id], payments_in_place, today),
             accident_season_paid=MemberPaymentType.SEGURO_ACCIDENTES in season_paid_by_member[m.id],
             rc_season_paid=MemberPaymentType.SEGURO_RC in season_paid_by_member[m.id],
         )

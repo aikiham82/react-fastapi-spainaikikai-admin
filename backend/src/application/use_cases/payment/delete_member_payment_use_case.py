@@ -6,11 +6,15 @@ from src.domain.entities.member_payment import MemberPayment, MemberPaymentStatu
 from src.domain.exceptions.payment import MemberPaymentNotFoundError
 from src.application.ports.member_payment_repository import MemberPaymentRepositoryPort
 from src.application.ports.payment_repository import PaymentRepositoryPort
+from src.application.ports.license_repository import LicenseRepositoryPort
+from src.application.ports.insurance_repository import InsuranceRepositoryPort
+from src.application.use_cases.payment.take_back_what_it_gave import take_back_what_it_gave
 
 
 class DeleteMemberPaymentUseCase:
     """Use case for deleting a MemberPayment line.
 
+    The title and the insurance it granted are taken back first: if that fails, the line is still there to delete.
     After deletion, recomputes parent Payment.amount = sum of remaining COMPLETED lines.
     """
 
@@ -18,9 +22,13 @@ class DeleteMemberPaymentUseCase:
         self,
         member_payment_repository: MemberPaymentRepositoryPort,
         payment_repository: PaymentRepositoryPort,
+        license_repository: LicenseRepositoryPort,
+        insurance_repository: InsuranceRepositoryPort,
     ):
         self.member_payment_repository = member_payment_repository
         self.payment_repository = payment_repository
+        self.license_repository = license_repository
+        self.insurance_repository = insurance_repository
 
     async def execute(self, member_payment_id: str) -> bool:
         mp = await self.member_payment_repository.find_by_id(member_payment_id)
@@ -29,6 +37,9 @@ class DeleteMemberPaymentUseCase:
 
         payment_id = mp.payment_id
         await self._ensure_parent_covers_refund(mp)
+        await take_back_what_it_gave(
+            mp, self.member_payment_repository, self.license_repository, self.insurance_repository
+        )
         deleted = await self.member_payment_repository.delete(member_payment_id)
 
         if deleted:

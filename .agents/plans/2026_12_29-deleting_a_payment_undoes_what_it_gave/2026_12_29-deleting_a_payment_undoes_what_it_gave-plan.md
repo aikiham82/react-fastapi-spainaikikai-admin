@@ -9,6 +9,15 @@ created_by:
     name: "Claude Opus"
     version: "5.6"
     reasoning_effort: "low"
+
+implemented_by:
+  - tool: "Claude Code"
+    model:
+      name: "Claude Opus"
+      version: "5.6"
+      reasoning_effort: "low"
+last_implementation_at: "2026-12-29T10:00:00Z"
+has_completed_all_phases: false
 ---
 
 # Deleting a payment undoes what it gave
@@ -64,13 +73,13 @@ What was granted is taken back **before** the line is deleted, so a failure half
 
 ## Phase 1: deleting a payment takes back the title and the insurance
 
-- [ ] Tests of every row in *Rules*, for a line and for a whole transaction
-- [ ] `take_back_what_it_gave`, wired into both use cases and `dependencies.py`
-- [ ] Status board: an annulled insurance without its payment is paid again, not reactivated
-- [ ] Confirmation copy in the club payments, the member history and the status board, with tests
-- [ ] `docs/domain/payment-cycles.md`
-- [ ] Verify typechecking, linting and tests. Fix issues if any
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval
+- [x] Tests of every row in *Rules*, for a line and for a whole transaction
+- [x] `take_back_what_it_gave`, wired into both use cases and `dependencies.py`
+- [x] Status board: an annulled insurance without its payment is paid again, not reactivated
+- [x] Confirmation copy in the club payments, the member history and the status board, with tests
+- [x] `docs/domain/payment-cycles.md`
+- [x] Verify typechecking, linting and tests. Fix issues if any
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval
 
 ## Phase 2: only the federation writes insurances by hand
 
@@ -82,6 +91,6 @@ What was granted is taken back **before** the line is deleted, so a failure half
 - [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval
 
 ## Next step
-Implement Phase 1.
+Implement Phase 2.
 
-Plan powered by [Codely](https://codely.com) 🧾
+Phase 1 done with [Codely](https://codely.com) AI tooling. ↩️ < 🧾

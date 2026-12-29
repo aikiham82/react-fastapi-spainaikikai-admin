@@ -91,7 +91,7 @@ class TestDeletingALine:
     async def test_deleting_a_line_that_breaks_the_refund_is_refused_and_not_deleted(self):
         lines = lines_repository([line("a", 15.0), line("b", 15.0)])
         payments = payment_repository(refunded_payment())
-        use_case = DeleteMemberPaymentUseCase(member_payment_repository=lines, payment_repository=payments)
+        use_case = DeleteMemberPaymentUseCase(lines, payments, AsyncMock(), AsyncMock())
 
         with pytest.raises(InvalidPaymentDataError, match="menor que lo ya reembolsado"):
             await use_case.execute("a")
@@ -101,7 +101,7 @@ class TestDeletingALine:
     async def test_deleting_a_line_that_still_covers_the_refund_is_done(self):
         lines = lines_repository([line("a", 5.0), line("b", 25.0)])
         payments = payment_repository(refunded_payment())
-        use_case = DeleteMemberPaymentUseCase(member_payment_repository=lines, payment_repository=payments)
+        use_case = DeleteMemberPaymentUseCase(lines, payments, AsyncMock(), AsyncMock())
 
         assert await use_case.execute("a") is True
         lines.delete.assert_called_once_with("a")
@@ -139,7 +139,7 @@ class TestAPaymentAlreadyBelowItsRefund:
     async def test_deleting_a_line_is_still_refused(self):
         lines = lines_repository([line("a", 50.0), line("b", 30.0)])
         use_case = DeleteMemberPaymentUseCase(
-            member_payment_repository=lines, payment_repository=payment_repository(self.stored())
+            lines, payment_repository(self.stored()), AsyncMock(), AsyncMock()
         )
 
         with pytest.raises(InvalidPaymentDataError):

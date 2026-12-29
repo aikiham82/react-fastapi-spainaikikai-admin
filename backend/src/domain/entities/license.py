@@ -134,6 +134,19 @@ class License:
         if self.is_expired() and self.status == LicenseStatus.ACTIVE:
             self.status = LicenseStatus.EXPIRED
 
+    def end_the_year_before(self) -> None:
+        """Go back to expiring on the last day of the year before its current expiration."""
+        year = self.expiration_date.year - 1
+        first_day = datetime(year, 1, 1)
+        self.update_dates(min(self.issue_date or first_day, first_day), datetime(year, 12, 31, 23, 59, 59))
+
+    def give_up_title(self) -> None:
+        """Stop holding the title: a licence that is nothing else is annulled, the rest keep their grade."""
+        if self.holds_only_a_title():
+            self.annul()
+        else:
+            self.drop_title()
+
     def holds_only_a_title(self) -> bool:
         """Whether the grade text is an instructor title instead of a kyu or dan."""
         return self.grade.strip().lower() in {InstructorCategory.SHIDOIN.value, InstructorCategory.FUKUSHIDOIN.value}

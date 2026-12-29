@@ -1,5 +1,6 @@
 """The member status board shows, per member, the licence of the year paid next to what is in force."""
 
+from dataclasses import replace
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -221,6 +222,23 @@ def test_an_insurance_expired_by_date_is_not_offered():
 def test_an_annulled_insurance_still_in_its_dates_can_be_reactivated():
     row = kyu_row_with([accident("ac-annulled", IN_FORCE, annulled=True)])
     assert (row["accident_insurance_id"], row["accident_insurance_annulled"]) == ("ac-annulled", True)
+
+
+def test_an_annulled_insurance_whose_payment_was_deleted_is_paid_again():
+    unpaid = replace(accident("ac-unpaid", IN_FORCE, annulled=True), payment_id="pay-deleted")
+    row = kyu_row_with([unpaid])
+    assert (row["accident_insurance_id"], row["accident_insurance_annulled"]) == (None, False)
+
+
+@pytest.mark.parametrize("paid_line", [
+    line("kyu", MemberPaymentType.SEGURO_ACCIDENTES, insurance_season_year(datetime.utcnow())),
+    line("kyu", MemberPaymentType.TITULO_SHIDOIN, insurance_season_year(datetime.utcnow()) - 1),
+])
+def test_an_annulled_insurance_whose_payment_remains_can_be_reactivated(paid_line, monkeypatch):
+    monkeypatch.setitem(LINES, paid_line.payment_year, [paid_line])
+    annulled = replace(accident("ac-paid", IN_FORCE, annulled=True), payment_id=paid_line.payment_id)
+    row = kyu_row_with([annulled])
+    assert (row["accident_insurance_id"], row["accident_insurance_annulled"]) == ("ac-paid", True)
 
 
 def test_among_several_in_their_dates_the_latest_end_date_wins():

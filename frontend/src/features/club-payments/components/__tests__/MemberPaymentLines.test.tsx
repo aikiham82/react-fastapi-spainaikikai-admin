@@ -95,6 +95,14 @@ describe('MemberPaymentLines', () => {
     expect(deleteMemberPayment).toHaveBeenCalledWith('mp-licence')
   })
 
+  it('warns that deleting an insurance payment annuls the insurance', async () => {
+    renderLines()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Eliminar' })[0])
+
+    expect(screen.getByText(/El seguro que se dio de alta con este pago se anulará/)).toBeInTheDocument()
+  })
+
   it('a super admin adds a payment for that member', async () => {
     renderLines()
 

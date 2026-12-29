@@ -190,10 +190,7 @@ class GenerateLicensesFromPaymentUseCase:
             if lic is kept:
                 continue
             ended = replace(lic)
-            if ended.holds_only_a_title():
-                ended.annul()
-            else:
-                ended.drop_title()
+            ended.give_up_title()
             await self.license_repository.update(ended)
         return renewed
 
