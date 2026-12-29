@@ -48,10 +48,10 @@ Whatever the channel, a payment that completes calls [`GenerateLicensesAndInsura
 
 A title or an insurance lasts while a completed line pays for it. Deleting that line, or its whole transaction, takes it back (`take_back_what_it_gave`, decided by the owner on 2026-12-29):
 
-- A title that the payment **renewed** stays, and expires on 31 December of the year before. It was held before that payment, so the club can pay it again.
-- A title that the payment **created** goes. A licence that is only the title is annulled; one with a grade keeps the grade.
+- A title that the payment **renewed** stays, and expires again when it did before being paid (`expiration_before_payments`), or at the end of the last year another completed licence line pays for. Taking "the year before" instead would give away a year whenever a club pays ahead. Licences renewed before 2026-12-29 did not keep that date, so for them it is 31 December of the year before.
+- A title that payments **gave** (`title_given_by_payment`) goes with the last of them. A licence that is only the title is annulled; one with a grade keeps the grade. Paying an annulled one again starts over: it lasts until the date just paid, not the one it had.
 - The insurance that came from that payment is annulled, the RC of a title included.
-- If another completed line still pays for the same thing, it is kept and tied to that other payment.
+- If another completed line still pays for the same thing, it is kept and tied to that other payment. A Fukushidoin line does not pay for a Shidoin the member also holds. An imported title line does not shelter an RC of another payment: its creation date is the day of the import, not the day it was paid.
 
 It is taken back **before** the line is deleted: a failure half way leaves a payment to delete again, never a title nobody paid for.
 

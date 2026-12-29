@@ -70,6 +70,8 @@ class License:
     instructor_category: InstructorCategory = InstructorCategory.NONE
     age_category: AgeCategory = AgeCategory.ADULTO
     last_payment_id: Optional[str] = None  # Track the last payment for this license
+    title_given_by_payment: bool = False
+    expiration_before_payments: Optional[datetime] = None
 
     def __post_init__(self):
         self.created_at = self.created_at or datetime.now()
@@ -134,11 +136,36 @@ class License:
         if self.is_expired() and self.status == LicenseStatus.ACTIVE:
             self.status = LicenseStatus.EXPIRED
 
-    def end_the_year_before(self) -> None:
-        """Go back to expiring on the last day of the year before its current expiration."""
-        year = self.expiration_date.year - 1
-        first_day = datetime(year, 1, 1)
-        self.update_dates(min(self.issue_date or first_day, first_day), datetime(year, 12, 31, 23, 59, 59))
+    def renew_with_payment(self, payment_id: str, expiration_date: datetime) -> None:
+        """Put it in force until that date, remembering what it had before being paid; one annulled starts over."""
+        if self.status == LicenseStatus.REVOKED:
+            self.expiration_date = expiration_date
+            self.expiration_before_payments = None
+            self.title_given_by_payment = self.instructor_category != InstructorCategory.NONE
+        else:
+            created_by_a_title_payment = self.holds_only_a_title() and self.last_payment_id and not self.is_renewed
+            self.title_given_by_payment = self.title_given_by_payment or bool(created_by_a_title_payment)
+            if not self.title_given_by_payment and self.expiration_before_payments is None:
+                self.expiration_before_payments = self.expiration_date
+            self.expiration_date = max(expiration_date, self.expiration_date or expiration_date)
+        self.renewal_date = datetime.utcnow()
+        self.is_renewed = True
+        self.status = LicenseStatus.ACTIVE
+        self.last_payment_id = payment_id
+
+    def expire_back_on(self, expiration_date: datetime) -> None:
+        """Bring its expiration back to an earlier date."""
+        first_day = datetime(expiration_date.year, 1, 1)
+        self.update_dates(min(self.issue_date or first_day, first_day), expiration_date)
+
+    def set_dates_by_hand(self, issue_date: Optional[datetime], expiration_date: Optional[datetime]) -> None:
+        """Dates the federation vouches for: a new expiration no longer depends on any payment."""
+        changes = expiration_date and (
+            not self.expiration_date or expiration_date.date() != self.expiration_date.date()
+        )
+        self.update_dates(issue_date, expiration_date)
+        if changes:
+            self.expiration_before_payments = expiration_date
 
     def give_up_title(self) -> None:
         """Stop holding the title: a licence that is nothing else is annulled, the rest keep their grade."""
@@ -170,6 +197,7 @@ class License:
             self.update_grade(self.technical_grade.value.capitalize())
         self.license_type = LicenseType(self.technical_grade.value)
         self.update_categories(instructor_category=InstructorCategory.NONE)
+        self.title_given_by_payment = False
 
     def get_price_key(self) -> str:
         """Generate the price configuration key based on license categories.

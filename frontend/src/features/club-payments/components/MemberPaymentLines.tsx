@@ -117,7 +117,7 @@ export function MemberPaymentLines({ memberId, memberName, clubId, clubName }: M
         isLoading={isDeleting}
         title="Eliminar línea de pago"
         description={deleting
-          ? `${deleting.payment_year} · ${getPaymentTypeLabel(deleting.payment_type)} · ${formatCurrency(deleting.amount)}. ${getDeletionConsequence(deleting.payment_type, deleting.payment_year)} Esta acción no se puede deshacer.`
+          ? `${deleting.payment_year} · ${getPaymentTypeLabel(deleting.payment_type)} · ${formatCurrency(deleting.amount)}. ${getDeletionConsequence(deleting.payment_type)} Esta acción no se puede deshacer.`
           : ''}
       />
 

@@ -6,11 +6,14 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from src.application.use_cases.license.generate_licenses_from_payment_use_case import GenerateLicensesFromPaymentUseCase
 from src.application.use_cases.payment.delete_member_payment_use_case import DeleteMemberPaymentUseCase
 from src.application.use_cases.payment.delete_payment_use_case import DeletePaymentUseCase
+from src.application.use_cases.payment.update_member_payment_use_case import UpdateMemberPaymentUseCase
 from src.domain.entities.insurance import Insurance, InsuranceStatus, InsuranceType, insurance_season
 from src.domain.entities.license import InstructorCategory, License, LicenseStatus, LicenseType, TechnicalGrade
 from src.domain.entities.member_payment import MemberPayment, MemberPaymentStatus, MemberPaymentType
+from src.domain.exceptions.payment import InvalidPaymentDataError, InvalidPaymentStatusError
 from src.domain.entities.payment import Payment, PaymentMethod, PaymentStatus
 
 pytestmark = [pytest.mark.unit]
@@ -30,11 +33,17 @@ def line(line_id, payment_type=SHIDOIN, year=2027, payment_id="p-1", paid_on=dat
     )
 
 
-def title(renewed=True, grade="3º Dan", year=2027, payment_id="p-1", issued=datetime(2020, 1, 1)):
+def end_of(year):
+    return datetime(year, 12, 31, 23, 59, 59)
+
+
+def title(renewed=True, grade="3º Dan", year=2027, payment_id="p-1", issued=datetime(2020, 1, 1), before=None,
+          licence_id="lic-title", category=InstructorCategory.SHIDOIN):
     return License(
-        id="lic-title", license_number="100", member_id=MEMBER, license_type=LicenseType.INSTRUCTOR, grade=grade,
-        technical_grade=TechnicalGrade.DAN, instructor_category=InstructorCategory.SHIDOIN, is_renewed=renewed,
-        issue_date=issued, expiration_date=datetime(year, 12, 31, 23, 59, 59), last_payment_id=payment_id,
+        id=licence_id, license_number="100", member_id=MEMBER, license_type=LicenseType.DAN, grade=grade,
+        technical_grade=TechnicalGrade.DAN, instructor_category=category, is_renewed=renewed,
+        issue_date=issued, expiration_date=end_of(year), last_payment_id=payment_id,
+        expiration_before_payments=end_of(before) if before else None,
     )
 
 
@@ -74,8 +83,24 @@ class Store:
     def _repository(stored):
         repository = AsyncMock()
         repository.find_by_member_id.side_effect = lambda _: [replace(entity) for entity in stored.values()]
-        repository.update.side_effect = lambda entity: stored.__setitem__(entity.id, entity)
+        repository.update.side_effect = lambda entity: stored.__setitem__(entity.id, entity) or entity
+        repository.create.side_effect = lambda entity: stored.__setitem__("lic-title", replace(entity, id="lic-title"))
+        repository.find_active_by_member_year.return_value = None
+        repository.count_by_license_number_prefix.return_value = 0
         return repository
+
+    async def pay(self, paid):
+        self.lines[paid.id] = paid
+        await GenerateLicensesFromPaymentUseCase(self.licence_repository).execute(
+            [paid], paid.payment_id, paid.payment_year
+        )
+
+    async def move_line(self, line_id, year):
+        self.member_payments.exists_for_member_year_type.return_value = False
+        self.member_payments.update.side_effect = lambda mp: mp
+        await UpdateMemberPaymentUseCase(
+            self.member_payments, self.payments, self.licence_repository, self.insurance_repository
+        ).execute(line_id, payment_year=year)
 
     async def delete_line(self, line_id="mp-1"):
         await DeleteMemberPaymentUseCase(
@@ -96,7 +121,7 @@ class Store:
         return self.insurances["ins-civil_liability"]
 
 
-async def test_a_renewed_title_stays_and_expires_the_year_before():
+async def test_a_title_renewed_before_its_date_was_kept_expires_the_year_before():
     store = Store([line("mp-1")], [title()])
 
     await store.delete_line()
@@ -281,3 +306,232 @@ async def test_a_line_is_kept_when_what_it_gave_could_not_be_taken_back():
         await store.delete_line()
 
     assert "mp-1" in store.lines
+
+
+async def test_paying_ahead_and_deleting_does_not_give_the_year_in_between():
+    store = Store([], [title(payment_id=None, renewed=False, year=2025)])
+
+    await store.pay(line("mp-1", year=2027))
+    assert store.title.expiration_date == end_of(2027)
+    await store.delete_line()
+
+    assert (store.title.expiration_date, store.title.status) == (end_of(2025), LicenseStatus.EXPIRED)
+    assert store.title.instructor_category == InstructorCategory.SHIDOIN
+
+
+@pytest.mark.parametrize("order", [("mp-26", "mp-27"), ("mp-27", "mp-26")])
+async def test_deleting_every_payment_leaves_the_date_it_had_before_all_of_them(order):
+    store = Store([], [title(payment_id=None, renewed=False, year=2025)])
+    await store.pay(line("mp-26", year=2026, payment_id="p-26"))
+    await store.pay(line("mp-27", year=2027, payment_id="p-27"))
+
+    for line_id in order:
+        await store.delete_line(line_id)
+
+    assert store.title.expiration_date == end_of(2025)
+
+
+@pytest.mark.parametrize("order", [("mp-26", "mp-27"), ("mp-27", "mp-26")])
+async def test_a_title_that_payments_gave_goes_with_the_last_of_them(order):
+    store = Store([])
+    await store.pay(line("mp-26", year=2026, payment_id="p-26"))
+    await store.pay(line("mp-27", year=2027, payment_id="p-27"))
+
+    await store.delete_line(order[0])
+    assert store.title.status == LicenseStatus.ACTIVE
+    await store.delete_line(order[1])
+
+    assert store.title.status == LicenseStatus.REVOKED
+
+
+async def test_a_title_given_paid_and_deleted_twice_is_annulled_again():
+    store = Store([])
+    for line_id, year in (("mp-1", 2027), ("mp-2", 2026)):
+        await store.pay(line(line_id, year=year, payment_id=f"p-{year}"))
+        assert store.title.expiration_date == end_of(year)
+        await store.delete_line(line_id)
+        assert store.title.status == LicenseStatus.REVOKED
+
+
+async def test_a_dan_licence_paid_the_year_before_keeps_that_year():
+    store = Store([line("mp-dan", DAN, year=2026, payment_id="p-dan"), line("mp-1")], [title(before=2025)])
+
+    await store.delete_line()
+
+    assert store.title.expiration_date == end_of(2026)
+
+
+async def test_a_date_the_federation_moved_afterwards_is_untouched():
+    extended = title(year=2028, before=2026)
+    store = Store([line("mp-1")], [extended])
+
+    await store.delete_line()
+
+    assert store.title == extended
+
+
+async def test_a_line_moved_to_another_year_still_takes_its_title_back():
+    store = Store([], [title(payment_id=None, renewed=False, year=2025)])
+    await store.pay(line("mp-1", year=2027))
+
+    await store.move_line("mp-1", 2026)
+    assert store.title.expiration_date == end_of(2026)
+    await store.delete_line()
+
+    assert store.title.expiration_date == end_of(2025)
+
+
+async def test_moving_a_line_to_a_past_year_never_shortens_what_the_title_already_had():
+    store = Store([], [title(payment_id=None, renewed=False, year=2026)])
+    await store.pay(line("mp-1", year=2027))
+
+    await store.move_line("mp-1", 2025)
+
+    assert store.title.expiration_date == end_of(2026)
+
+
+@pytest.mark.parametrize("last_payment", ["p-1", "p-2"])
+async def test_two_titles_paid_for_the_same_year_cover_each_other_when_only_one_licence_holds_a_title(last_payment):
+    other = line("mp-2", MemberPaymentType.TITULO_FUKUSHIDOIN, payment_id="p-2")
+    store = Store([line("mp-1"), other], [title(payment_id=last_payment)])
+
+    await store.delete_line()
+
+    assert (store.title.expiration_date, store.title.last_payment_id) == (end_of(2027), "p-2")
+
+
+async def test_a_fukushidoin_payment_does_not_keep_a_separate_shidoin():
+    fukushidoin = title(payment_id="p-2", licence_id="lic-other", category=InstructorCategory.FUKUSHIDOIN)
+    store = Store(
+        [line("mp-1"), line("mp-2", MemberPaymentType.TITULO_FUKUSHIDOIN, payment_id="p-2")],
+        [title(renewed=False, grade="Shidoin"), fukushidoin],
+    )
+
+    await store.delete_line()
+
+    assert store.title.status == LicenseStatus.REVOKED
+    assert store.licences["lic-other"] == fukushidoin
+
+
+async def test_a_title_an_older_payment_created_is_not_lost_with_a_payment_that_did_not_renew_it():
+    created = title(renewed=False, grade="Shidoin", payment_id="p-old", year=2028)
+    store = Store([line("mp-old", year=2026, payment_id="p-old"), line("mp-1")], [created])
+
+    await store.delete_line()
+
+    assert store.title == created
+
+
+async def test_deleting_an_older_title_does_not_retie_a_licence_of_a_third_payment():
+    held = title(payment_id="p-past")
+    store = Store([
+        line("mp-1", year=2026), line("mp-2", payment_id="p-2"), line("mp-past", year=2025, payment_id="p-past"),
+    ], [held])
+
+    await store.delete_line()
+
+    assert store.title == held
+
+
+async def test_an_annulled_rc_stays_annulled_and_passes_to_the_payment_that_remains():
+    annulled = replace(insurance(), status=InsuranceStatus.CANCELLED)
+    store = Store([line("mp-1"), line("mp-2", RC, payment_id="p-2")], insurances=[annulled])
+
+    await store.delete_line()
+
+    assert (store.rc.status, store.rc.payment_id) == (InsuranceStatus.CANCELLED, "p-2")
+
+
+async def test_an_rc_paid_twice_in_the_same_payment_is_kept_whatever_its_dates():
+    store = Store([line("mp-1"), line("mp-2", RC)], insurances=[insurance(season=2028)])
+
+    await store.delete_line()
+
+    assert store.rc.status == InsuranceStatus.ACTIVE
+
+
+async def test_an_imported_title_does_not_keep_an_rc_since_nobody_knows_the_day_it_was_paid():
+    imported = line("mp-2", year=2026, payment_id="import_20261121_3", paid_on=datetime(2026, 11, 21))
+    store = Store([line("mp-1"), imported], insurances=[insurance()])
+
+    await store.delete_line()
+
+    assert store.rc.status == InsuranceStatus.CANCELLED
+
+
+async def test_a_line_that_could_not_be_deleted_is_reported():
+    store = Store([line("mp-1")])
+    store.member_payments.delete.side_effect = None
+    store.member_payments.delete.return_value = False
+
+    with pytest.raises(InvalidPaymentDataError):
+        await store.delete_line()
+    with pytest.raises(InvalidPaymentStatusError):
+        await store.delete_payment()
+
+    store.payments.delete.assert_not_called()
+
+
+async def test_a_title_the_federation_gave_back_is_not_lost_with_the_next_payment():
+    given = replace(title(payment_id="p-26", year=2026), title_given_by_payment=True)
+    given.give_up_title()
+    given_back = replace(given, instructor_category=InstructorCategory.SHIDOIN)
+    store = Store([], [given_back])
+    await store.pay(line("mp-1", year=2027))
+
+    await store.delete_line()
+
+    assert (store.title.instructor_category, store.title.expiration_date) == (InstructorCategory.SHIDOIN, end_of(2026))
+
+
+async def test_a_deleted_fukushidoin_line_leaves_the_separate_shidoin_of_its_payment():
+    shidoin = title()
+    fukushidoin = title(renewed=False, grade="Fukushidoin", licence_id="lic-other", category=InstructorCategory.FUKUSHIDOIN)
+    store = Store([line("mp-1", MemberPaymentType.TITULO_FUKUSHIDOIN)], [shidoin, fukushidoin])
+
+    await store.delete_line()
+
+    assert store.title == shidoin
+    assert store.licences["lic-other"].status == LicenseStatus.REVOKED
+
+
+@pytest.mark.parametrize("paid", [
+    line("mp-other", MemberPaymentType.SEGURO_ACCIDENTES, year=2026, payment_id="p-2"),
+    line("mp-other", DAN, year=2027, payment_id="p-2"),
+], ids=["an-insurance-of-the-year-before", "a-dan-of-the-same-year"])
+async def test_a_line_that_does_not_pay_the_title_gives_it_no_extra_year(paid):
+    store = Store([paid, line("mp-1")], [title(before=2025)])
+
+    await store.delete_line()
+
+    assert store.title.expiration_date == end_of(2025)
+
+
+async def test_a_given_title_goes_back_to_the_last_year_paid_not_to_the_one_in_between():
+    store = Store([])
+    await store.pay(line("mp-25", year=2025, payment_id="p-25"))
+    await store.pay(line("mp-27", year=2027, payment_id="p-27"))
+
+    await store.delete_line("mp-27")
+
+    assert store.title.expiration_date == end_of(2025)
+
+
+async def test_a_title_only_licence_renewed_before_its_date_was_kept_is_not_lost():
+    store = Store([], [title(grade="Shidoin", year=2026, payment_id="p-26")])
+    await store.pay(line("mp-1", year=2027))
+
+    await store.delete_line()
+
+    assert (store.title.status, store.title.expiration_date) == (LicenseStatus.ACTIVE, end_of(2026))
+
+
+async def test_moving_the_only_line_left_of_a_given_title_moves_it_to_that_year():
+    store = Store([])
+    await store.pay(line("mp-26", year=2026, payment_id="p-26"))
+    await store.pay(line("mp-27", year=2027, payment_id="p-27"))
+    await store.delete_line("mp-26")
+
+    await store.move_line("mp-27", 2025)
+
+    assert store.title.expiration_date == end_of(2025)

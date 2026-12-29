@@ -148,6 +148,7 @@ class GenerateLicensesFromPaymentUseCase:
                     instructor_category=attrs["instructor_category"],
                     age_category=attrs["age_category"],
                     last_payment_id=payment_id,
+                    title_given_by_payment=not pays_a_grade,
                 )
 
                 created = await self.license_repository.create(license)
@@ -160,11 +161,7 @@ class GenerateLicensesFromPaymentUseCase:
         return created_licenses
 
     async def _renew(self, license: License, payment_id: str, expiration_date: datetime) -> License:
-        license.expiration_date = max(expiration_date, license.expiration_date or expiration_date)
-        license.renewal_date = datetime.utcnow()
-        license.is_renewed = True
-        license.status = LicenseStatus.ACTIVE
-        license.last_payment_id = payment_id
+        license.renew_with_payment(payment_id, expiration_date)
         return await self.license_repository.update(license)
 
     async def _give_up_titles(

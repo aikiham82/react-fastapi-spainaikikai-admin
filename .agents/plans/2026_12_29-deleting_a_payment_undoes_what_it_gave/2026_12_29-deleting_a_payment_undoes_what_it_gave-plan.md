@@ -93,4 +93,14 @@ What was granted is taken back **before** the line is deleted, so a failure half
 ## Next step
 All phases are complete.
 
+## Changes after the code review (2026-12-29)
+
+The review replayed real payment histories and found five that still ended with a title or an insurance nobody pays for. The rule stays the same; what changes is how it is known:
+
+- "Expires the year before" became "expires when it did before being paid". The licence now keeps `expiration_before_payments` and `title_given_by_payment`; no migration, older licences fall back to the year before.
+- Paying an annulled title again starts over instead of recovering its old date.
+- A line only pays for the title it names, and moving a title line to another year moves its licence whatever its `license_type`. A line cannot be moved beyond next year.
+- The status board offers an annulled insurance only when a line of its own kind still pays for it, and warns by the type of the line deleted (`license_payment_type`).
+- A line the repository could not delete is an error instead of a silent 204.
+
 Both holes closed with [Codely](https://codely.com) AI tooling. 🔐 < ↩️ < 🧾

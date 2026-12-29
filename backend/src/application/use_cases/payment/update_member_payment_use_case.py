@@ -5,6 +5,7 @@ from typing import Optional
 
 from src.domain.entities.member_payment import (
     PAYMENT_TYPE_LABELS,
+    TITLE_PAYMENT_TYPES,
     MemberPayment,
     MemberPaymentStatus,
     MemberPaymentType,
@@ -18,6 +19,7 @@ from src.application.ports.insurance_repository import InsuranceRepositoryPort
 from src.application.use_cases.insurance.generate_insurance_from_payment_use_case import PAYMENT_TYPE_TO_INSURANCE_TYPE
 from src.application.use_cases.license.generate_licenses_from_payment_use_case import PAYMENT_TYPE_TO_LICENSE_ATTRS
 from src.domain.entities.insurance import insurance_season
+from src.domain.entities.license import InstructorCategory
 
 
 class UpdateMemberPaymentUseCase:
@@ -102,7 +104,12 @@ class UpdateMemberPaymentUseCase:
             PAYMENT_TYPE_TO_INSURANCE_TYPE[t] for t in mp.covered_types if t in PAYMENT_TYPE_TO_INSURANCE_TYPE
         }
         if licence_types:
-            licences = await self.license_repository.find_by_member_id(mp.member_id)
+            pays_title = mp.payment_type in TITLE_PAYMENT_TYPES
+            licences = [
+                lic for lic in await self.license_repository.find_by_member_id(mp.member_id)
+                if lic.license_type in licence_types
+                or (pays_title and lic.instructor_category != InstructorCategory.NONE)
+            ]
             covered_years = {
                 (lic.license_type, lic.expiration_date.year)
                 for lic in licences
@@ -111,13 +118,13 @@ class UpdateMemberPaymentUseCase:
             for licence in licences:
                 generated_for_the_line = (
                     licence.last_payment_id == mp.payment_id
-                    and licence.license_type in licence_types
                     and licence.expiration_date is not None
                     and licence.expiration_date.year == previous_year
                 )
                 if generated_for_the_line and (licence.license_type, mp.payment_year) not in covered_years:
+                    paid_until = datetime(mp.payment_year, 12, 31, 23, 59, 59)
                     licence.update_dates(
-                        datetime(mp.payment_year, 1, 1), datetime(mp.payment_year, 12, 31, 23, 59, 59)
+                        datetime(mp.payment_year, 1, 1), max(paid_until, licence.expiration_before_payments or paid_until)
                     )
                     await self.license_repository.update(licence)
         if insurance_types:

@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from src.domain.entities.member_payment import MemberPayment, MemberPaymentStatus
-from src.domain.exceptions.payment import MemberPaymentNotFoundError
+from src.domain.exceptions.payment import InvalidPaymentDataError, MemberPaymentNotFoundError
 from src.application.ports.member_payment_repository import MemberPaymentRepositoryPort
 from src.application.ports.payment_repository import PaymentRepositoryPort
 from src.application.ports.license_repository import LicenseRepositoryPort
@@ -42,10 +42,10 @@ class DeleteMemberPaymentUseCase:
         )
         deleted = await self.member_payment_repository.delete(member_payment_id)
 
-        if deleted:
-            await self._recompute_parent_amount(payment_id)
-
-        return deleted
+        if not deleted:
+            raise InvalidPaymentDataError("No se ha podido borrar el pago. Vuelve a intentarlo")
+        await self._recompute_parent_amount(payment_id)
+        return True
 
     async def _ensure_parent_covers_refund(self, deleted: MemberPayment) -> None:
         parent = await self.payment_repository.find_by_id(deleted.payment_id)

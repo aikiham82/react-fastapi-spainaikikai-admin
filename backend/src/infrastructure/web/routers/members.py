@@ -257,13 +257,17 @@ def _licence_item(licences: List[License], birth_date, identified: bool) -> Opti
 
 def _insurance_tick_fields(insurances: List[Insurance], payments_in_place: set, today: datetime) -> dict:
     """The insurance each tick acts on; one annulled because its payment was deleted has to be paid again."""
-    insurances = [
-        i for i in insurances
-        if i.status != InsuranceStatus.CANCELLED or not i.payment_id or (i.member_id, i.payment_id) in payments_in_place
-    ]
     fields = {}
-    for prefix, insurance_type in (("accident", InsuranceType.ACCIDENT), ("rc", InsuranceType.CIVIL_LIABILITY)):
-        insurance = insurance_within_its_dates(insurances, insurance_type, today)
+    for prefix, insurance_type, paid_as in (
+        ("accident", InsuranceType.ACCIDENT, MemberPaymentType.SEGURO_ACCIDENTES),
+        ("rc", InsuranceType.CIVIL_LIABILITY, MemberPaymentType.SEGURO_RC),
+    ):
+        offered = [
+            i for i in insurances
+            if i.status != InsuranceStatus.CANCELLED or not i.payment_id
+            or (i.member_id, i.payment_id, paid_as) in payments_in_place
+        ]
+        insurance = insurance_within_its_dates(offered, insurance_type, today)
         fields[f"{prefix}_insurance_id"] = insurance.id if insurance else None
         fields[f"{prefix}_insurance_annulled"] = bool(insurance and insurance.status == InsuranceStatus.CANCELLED)
     return fields
@@ -288,7 +292,10 @@ async def member_status_rows(
     season_paid_by_member = defaultdict(set)
     for mp in lines_by_year[season_year]:
         season_paid_by_member[mp.member_id] |= mp.covered_types
-    payments_in_place = {(mp.member_id, mp.payment_id) for paid in lines_by_year.values() for mp in paid}
+    payments_in_place = {
+        (mp.member_id, mp.payment_id, covered)
+        for paid in lines_by_year.values() for mp in paid for covered in mp.covered_types
+    }
     licences_by_member = defaultdict(list)
     for lic in licences:
         licences_by_member[lic.member_id].append(lic)
@@ -298,7 +305,7 @@ async def member_status_rows(
     licence_lines = sorted(
         (mp for mp in lines if mp.is_license_payment), key=lambda mp: mp.payment_type not in TITLE_PAYMENT_TYPES
     )
-    licence_line_by_member = {mp.member_id: mp.id for mp in licence_lines}
+    licence_line_by_member = {mp.member_id: mp for mp in licence_lines}
     return [
         MemberStatusRowResponse(
             member_id=m.id,
@@ -310,7 +317,10 @@ async def member_status_rows(
             license_summary=_build_license_summary(licences_by_member[m.id]),
             insurance_summary=_build_insurance_summary(insurances_by_member[m.id]),
             license_paid=m.id in licence_line_by_member,
-            license_payment_id=licence_line_by_member.get(m.id),
+            license_payment_id=licence_line_by_member[m.id].id if m.id in licence_line_by_member else None,
+            license_payment_type=(
+                licence_line_by_member[m.id].payment_type.value if m.id in licence_line_by_member else None
+            ),
             licence_item=_licence_item(licences_by_member[m.id], m.birth_date, bool(m.dni)),
             **_insurance_tick_fields(insurances_by_member[m.id], payments_in_place, today),
             accident_season_paid=MemberPaymentType.SEGURO_ACCIDENTES in season_paid_by_member[m.id],

@@ -53,7 +53,9 @@ class MongoDBLicenseRepository(LicenseRepositoryPort):
             technical_grade=TechnicalGrade(technical_grade_val),
             instructor_category=InstructorCategory(instructor_category_val),
             age_category=AgeCategory(age_category_val),
-            last_payment_id=doc.get("last_payment_id")
+            last_payment_id=doc.get("last_payment_id"),
+            title_given_by_payment=doc.get("title_given_by_payment", False),
+            expiration_before_payments=doc.get("expiration_before_payments"),
         )
         # Update status based on expiration date so expired licenses
         # are not returned as "active"
@@ -78,6 +80,8 @@ class MongoDBLicenseRepository(LicenseRepositoryPort):
             "instructor_category": license.instructor_category.value,
             "age_category": license.age_category.value,
             "last_payment_id": license.last_payment_id,
+            "title_given_by_payment": license.title_given_by_payment,
+            "expiration_before_payments": license.expiration_before_payments,
             "updated_at": datetime.utcnow()
         }
         if license.id:

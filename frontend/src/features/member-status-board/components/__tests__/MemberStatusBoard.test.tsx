@@ -185,11 +185,11 @@ describe('MemberStatusBoard paid checkbox', () => {
   });
 
   it.each([
-    ['dan', /La licencia seguirá en vigor hasta su fecha/],
-    ['shidoin', /Si este pago le dio el título, lo perderá/],
-  ])('unticking the payment of a %s says what happens to it', async (licence_item, warning) => {
+    ['licencia_dan', /La licencia seguirá en vigor hasta su fecha/],
+    ['titulo_shidoin', /Si este pago le dio el título, lo perderá/],
+  ])('unticking the payment of a %s says what happens to it', async (license_payment_type, warning) => {
     const user = userEvent.setup();
-    state.rows = [row({ member_id: 'paid', first_name: 'Leo', licence_item })];
+    state.rows = [row({ member_id: 'paid', first_name: 'Leo', license_payment_type })];
     renderWithProviders(<MemberStatusBoard />);
     await user.click(checkbox('Leo Example'));
     expect(within(screen.getByRole('alertdialog')).getByText(warning)).toBeInTheDocument();

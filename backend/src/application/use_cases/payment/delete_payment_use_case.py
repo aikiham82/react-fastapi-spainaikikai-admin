@@ -69,7 +69,8 @@ class DeletePaymentUseCase:
             await take_back_what_it_gave(
                 mp, self.member_payment_repository, self.license_repository, self.insurance_repository
             )
-            await self.member_payment_repository.delete(mp.id)
+            if not await self.member_payment_repository.delete(mp.id):
+                raise InvalidPaymentStatusError("No se ha podido borrar el pago entero. Vuelve a intentarlo")
         logger.info("Deleted %d MemberPayments for payment %s", len(lines), payment_id)
 
         # Cascade step 2: delete Invoice

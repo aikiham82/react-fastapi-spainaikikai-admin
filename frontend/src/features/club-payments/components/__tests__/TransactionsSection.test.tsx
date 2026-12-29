@@ -230,7 +230,7 @@ describe('TransactionsSection', () => {
       await waitFor(() => {
         expect(screen.getByRole('alertdialog')).toBeInTheDocument()
       })
-      expect(screen.getByRole('alertdialog')).toHaveTextContent('volverá a vencer el 31/12/2026')
+      expect(screen.getByRole('alertdialog')).toHaveTextContent('volverá a vencer cuando vencía antes de pagarlo')
     })
   })
 

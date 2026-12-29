@@ -162,7 +162,7 @@ export function TransactionsSection({ clubId, paymentYear }: TransactionsSection
         isLoading={isDeleting}
         title="Eliminar línea de pago"
         description={`¿Estás seguro de que quieres eliminar esta línea de pago? ${
-          deletingItem ? getDeletionConsequence(deletingItem.payment_type, deletingItem.payment_year) : ''
+          deletingItem ? getDeletionConsequence(deletingItem.payment_type) : ''
         } Esta acción no se puede deshacer.`}
         requiresForce={false}
       />

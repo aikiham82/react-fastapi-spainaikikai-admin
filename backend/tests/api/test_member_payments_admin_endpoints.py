@@ -265,6 +265,21 @@ class TestUpdateMemberPayment:
         assert response.status_code == status.HTTP_403_FORBIDDEN
         mock_use_case.execute.assert_not_called()
 
+    def test_a_line_cannot_be_moved_beyond_next_year(self, test_app):
+        """The same limit as a payment registered by hand → 422."""
+        from src.infrastructure.web.dependencies import get_auth_context, get_update_member_payment_use_case
+
+        mock_use_case = AsyncMock()
+        test_app.dependency_overrides[get_auth_context] = lambda: _make_super_admin_ctx()
+        test_app.dependency_overrides[get_update_member_payment_use_case] = lambda: mock_use_case
+
+        response = TestClient(test_app).put(
+            "/api/v1/member-payments/mp-001", json={"payment_year": datetime.utcnow().year + 2}
+        )
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        mock_use_case.execute.assert_not_called()
+
     def test_update_not_found_returns_404(self, test_app):
         """MemberPaymentNotFoundError from use case → 404."""
         from src.infrastructure.web.dependencies import get_update_member_payment_use_case

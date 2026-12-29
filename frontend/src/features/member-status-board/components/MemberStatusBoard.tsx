@@ -15,7 +15,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { ManualPaymentModal } from '@/features/club-payments/components/ManualPaymentModal';
-import { getTitleDeletionConsequence } from '@/features/club-payments/utils/payment-labels';
+import { getDeletionConsequence } from '@/features/club-payments/utils/payment-labels';
 import { useDeleteMemberPaymentMutation } from '@/features/club-payments/hooks/mutations/usePaymentAdminMutations';
 import { useChangeMemberStatusMutation } from '@/features/members/hooks/mutations/useMemberMutations';
 import { useUpdateInsuranceMutation } from '@/features/insurance/hooks/mutations/useInsuranceMutations';
@@ -197,9 +197,10 @@ export const MemberStatusBoard = () => {
     if (!row.license_paid || !paymentId) return setPaying({ row, items: row.licence_item ? [row.licence_item] : [], year });
     setConfirming({
       title: `¿Quitar el pago de la licencia ${year} de ${fullName(row)}?`,
-      description: isInstructor(row.licence_item as LicenceItem)
-        ? `Se borrará este pago. ${getTitleDeletionConsequence(year)}`
-        : 'Se borrará este pago. La licencia seguirá en vigor hasta su fecha, pero aparecerá como sin pagar.',
+      description: `Se borrará este pago. ${
+        getDeletionConsequence(row.license_payment_type ?? '') ||
+        'La licencia seguirá en vigor hasta su fecha, pero aparecerá como sin pagar.'
+      }`,
       action: 'Quitar el pago',
       onConfirm: () => deleteMemberPayment(paymentId),
     });

@@ -40,7 +40,7 @@ class UpdateLicenseUseCase:
         try:
             if grade is not None:
                 license.update_grade(grade)
-            license.update_dates(issue_date, expiration_date)
+            license.set_dates_by_hand(issue_date, expiration_date)
         except ValueError as error:
             raise ValidationError(str(error)) from error
         if technical_grade is not None:
