@@ -10,8 +10,13 @@ created_by:
     version: "5.6"
     reasoning_effort: "low"
 
-implemented_by: []
-last_implementation_at: null
+implemented_by:
+  - tool: "Claude Code"
+    model:
+      name: "Claude Opus"
+      version: "5.6"
+      reasoning_effort: "low"
+last_implementation_at: "2026-12-29T12:30:00Z"
 has_completed_all_phases: false
 ---
 
@@ -56,22 +61,22 @@ No change to collections, permissions or query parameters.
 
 Tests first, in `backend/tests/api/test_insurances_export.py`:
 
-- [ ] the issue date is an Excel date formatted `dd/mm/yyyy`, not text
-- [ ] the newest insurance comes first whatever the repository order
-- [ ] an insurance created at 23:30 UTC carries the day in Spain
-- [ ] `columns=issue_date` returns only that column
+- [x] the issue date is an Excel date formatted `dd/mm/yyyy`, not text
+- [x] the newest insurance comes first whatever the repository order
+- [x] an insurance created at 23:30 UTC carries the day in Spain
+- [x] `columns=issue_date` returns only that column
 
 Code:
 
-- [ ] `_madrid_date` in `import_export.py` (naive UTC to a date in `Europe/Madrid`, `None` when empty)
-- [ ] `_build_excel` formats date cells `dd/mm/yyyy`
-- [ ] `export_insurances` sorts and adds the column
-- [ ] `INSURANCE_COLUMNS` gains the checkbox
+- [x] `_madrid_date` in `import_export.py` (naive UTC to a date in `Europe/Madrid`, `None` when empty)
+- [x] `_build_excel` formats date cells `dd/mm/yyyy`
+- [x] `export_insurances` sorts and adds the column
+- [x] `INSURANCE_COLUMNS` gains the checkbox
 
 "Fecha Inicio" and "Fecha Fin" stay as text: the importer reads that format, and a real date would reach it as a number.
 
-- [ ] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
+- [x] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
 
 ## Phase 2: payment export
 

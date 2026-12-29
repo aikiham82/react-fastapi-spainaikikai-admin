@@ -3,7 +3,8 @@
 import re
 from typing import Optional
 from io import BytesIO
-from datetime import datetime
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 from fastapi.responses import StreamingResponse
@@ -66,6 +67,13 @@ def _parse_date(value) -> Optional[datetime]:
             except ValueError:
                 continue
     return None
+
+
+_MADRID = ZoneInfo("Europe/Madrid")
+
+
+def _madrid_date(value: Optional[datetime]) -> Optional[date]:
+    return value.replace(tzinfo=timezone.utc).astimezone(_MADRID).date() if value else None
 
 
 SPAIN_NAMES = {'españa', 'espana', 'spain'}
@@ -314,6 +322,8 @@ def _build_excel(title: str, column_registry: list, data_rows: list, columns: Op
             cell = ws.cell(row=row_idx, column=col_idx, value=_storable_in_excel(extractor(item)))
             if cell.data_type in ("f", "e"):
                 cell.data_type = "s"
+            elif cell.is_date:
+                cell.number_format = "dd/mm/yyyy"
 
     for col in ws.columns:
         max_length = 0
@@ -585,11 +595,13 @@ async def export_insurances(
             'insurance_company': ins.insurance_company or '',
             'coverage_amount': str(ins.coverage_amount) if ins.coverage_amount else '',
             'status': ins.effective_status.value,
+            'issue_date': _madrid_date(ins.created_at),
             'start_date': ins.start_date.strftime('%d/%m/%Y') if ins.start_date else '',
             'end_date': ins.end_date.strftime('%d/%m/%Y') if ins.end_date else '',
         })()
 
-    rows = [_make_ins_row(ins) for ins in insurances]
+    newest_first = sorted(insurances, key=lambda ins: ins.created_at, reverse=True)
+    rows = [_make_ins_row(ins) for ins in newest_first]
 
     registry = [
         ("policy_number", "Nº Póliza", lambda r: r.policy_number),
@@ -603,6 +615,7 @@ async def export_insurances(
         ("insurance_company", "Compañía", lambda r: r.insurance_company),
         ("coverage_amount", "Cobertura", lambda r: r.coverage_amount),
         ("status", "Estado", lambda r: r.status),
+        ("issue_date", "Fecha Emisión", lambda r: r.issue_date),
         ("start_date", "Fecha Inicio", lambda r: r.start_date),
         ("end_date", "Fecha Fin", lambda r: r.end_date),
     ]

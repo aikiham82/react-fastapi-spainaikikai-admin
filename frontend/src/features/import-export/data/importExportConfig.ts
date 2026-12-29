@@ -60,6 +60,7 @@ const INSURANCE_COLUMNS: ColumnOption[] = [
   { key: 'insurance_company', label: 'Compañía' },
   { key: 'coverage_amount', label: 'Cobertura' },
   { key: 'status', label: 'Estado' },
+  { key: 'issue_date', label: 'Fecha de emisión' },
   { key: 'start_date', label: 'Fecha de inicio' },
   { key: 'end_date', label: 'Fecha de fin' },
 ];
