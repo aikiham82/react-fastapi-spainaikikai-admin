@@ -32,6 +32,7 @@ A super admin downloads Seguros or Pagos and sees the latest rows first, with a 
 - 1,148 insurances, all with `created_at`. The 198 linked to a payment were created on the day of that payment.
 - 865 insurances were created on two days (2026-04-17 and 2026-06-15): bulk loads, so their issue date is the load date.
 - 1,769 payment lines: 1,493 have a dated completed transaction, 276 (all of 2026) do not.
+- 906 lines point to transactions of the 2026-06-15 bulk load, so their paid date is the load date, the same one the Transacciones list shows.
 - 370 lines belong to 2027, a year the export selector does not offer today.
 - 25 paid insurances were created from 22:00 UTC on, so the UTC day can differ from the day in Spain.
 
@@ -53,7 +54,7 @@ A super admin downloads Seguros or Pagos and sees the latest rows first, with a 
 | `GET /import-export/insurances/export` | new column `issue_date`, header "Fecha Emisión", from `created_at`; newest first |
 | `GET /import-export/payments/export` | new column `paid_at`, header "Fecha Pago", from `line_payments_for`; newest first, undated last |
 | Import and export screen | checkboxes "Fecha de emisión" (Seguros) and "Fecha de pago" (Pagos), ticked by default |
-| Payment "Año" selector | starts at `defaultPaymentYear(today)`; the current year stays selected |
+| Payment "Año" selector | gains the open season (`defaultPaymentYear(today)`) without dropping the oldest year; the current year stays selected |
 
 No change to collections, permissions or query parameters.
 
@@ -101,8 +102,8 @@ Code:
 
 - [x] `cd backend && poetry run pytest`
 - [x] `cd frontend && npm run lint && npm run build && npm run test`
-- [ ] both files downloaded from the running app: the date sorts and filters
-- [ ] the insurance file imported back: the new column is ignored
+- [x] both files downloaded from the running app: the date sorts and filters
+- [x] the insurance file imported back: the new column is ignored
 - [x] `ZoneInfo("Europe/Madrid")` resolves in `python:3.12-slim`
 
 Plan carried out with [Codely](https://codely.com)'s Turbotuga™. 📅 < 🐢 💨
