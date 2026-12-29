@@ -9,7 +9,7 @@ from src.application.ports.member_payment_repository import MemberPaymentReposit
 from src.application.ports.invoice_repository import InvoiceRepositoryPort
 from src.application.ports.license_repository import LicenseRepositoryPort
 from src.application.ports.insurance_repository import InsuranceRepositoryPort
-from src.application.use_cases.payment.take_back_what_it_gave import take_back_what_it_gave
+from src.application.use_cases.payment.take_back_what_it_gave import one_change_at_a_time, take_back_what_it_gave
 
 logger = logging.getLogger(__name__)
 
@@ -66,10 +66,12 @@ class DeletePaymentUseCase:
         # Cascade step 1: take back what each MemberPayment gave and delete it
         lines = await self.member_payment_repository.find_by_payment_id(payment_id)
         for mp in lines:
-            await take_back_what_it_gave(
-                mp, self.member_payment_repository, self.license_repository, self.insurance_repository
-            )
-            if not await self.member_payment_repository.delete(mp.id):
+            async with one_change_at_a_time:
+                await take_back_what_it_gave(
+                    mp, self.member_payment_repository, self.license_repository, self.insurance_repository
+                )
+                deleted = await self.member_payment_repository.delete(mp.id)
+            if not deleted:
                 raise InvalidPaymentStatusError("No se ha podido borrar el pago entero. Vuelve a intentarlo")
         logger.info("Deleted %d MemberPayments for payment %s", len(lines), payment_id)
 

@@ -10,7 +10,11 @@ describe('getDeletionConsequence', () => {
     expect(getDeletionConsequence(type)).toMatch(/se anulará/)
   })
 
-  it.each(['licencia_dan', 'licencia_kyu', 'cuota_club', 'examen_dan_1'])('says nothing else about %s', (type) => {
+  it.each(['licencia_dan', 'licencia_kyu', 'licencia_kyu_infantil'])('says a deleted %s stays in force, unpaid', (type) => {
+    expect(getDeletionConsequence(type)).toMatch(/seguirá en vigor.*sin pagar/)
+  })
+
+  it.each(['cuota_club', 'examen_dan_1'])('says nothing else about %s', (type) => {
     expect(getDeletionConsequence(type)).toBe('')
   })
 })

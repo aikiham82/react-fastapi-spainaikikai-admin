@@ -8,7 +8,7 @@ from src.application.ports.member_payment_repository import MemberPaymentReposit
 from src.application.ports.payment_repository import PaymentRepositoryPort
 from src.application.ports.license_repository import LicenseRepositoryPort
 from src.application.ports.insurance_repository import InsuranceRepositoryPort
-from src.application.use_cases.payment.take_back_what_it_gave import take_back_what_it_gave
+from src.application.use_cases.payment.take_back_what_it_gave import one_change_at_a_time, take_back_what_it_gave
 
 
 class DeleteMemberPaymentUseCase:
@@ -37,10 +37,11 @@ class DeleteMemberPaymentUseCase:
 
         payment_id = mp.payment_id
         await self._ensure_parent_covers_refund(mp)
-        await take_back_what_it_gave(
-            mp, self.member_payment_repository, self.license_repository, self.insurance_repository
-        )
-        deleted = await self.member_payment_repository.delete(member_payment_id)
+        async with one_change_at_a_time:
+            await take_back_what_it_gave(
+                mp, self.member_payment_repository, self.license_repository, self.insurance_repository
+            )
+            deleted = await self.member_payment_repository.delete(member_payment_id)
 
         if not deleted:
             raise InvalidPaymentDataError("No se ha podido borrar el pago. Vuelve a intentarlo")

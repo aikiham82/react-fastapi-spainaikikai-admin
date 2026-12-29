@@ -48,12 +48,14 @@ Whatever the channel, a payment that completes calls [`GenerateLicensesAndInsura
 
 A title or an insurance lasts while a completed line pays for it. Deleting that line, or its whole transaction, takes it back (`take_back_what_it_gave`, decided by the owner on 2026-12-29):
 
-- A title that the payment **renewed** stays, and expires again when it did before being paid (`expiration_before_payments`), or at the end of the last year another completed licence line pays for. Taking "the year before" instead would give away a year whenever a club pays ahead. Licences renewed before 2026-12-29 did not keep that date, so for them it is 31 December of the year before.
-- A title that payments **gave** (`title_given_by_payment`) goes with the last of them. A licence that is only the title is annulled; one with a grade keeps the grade. Paying an annulled one again starts over: it lasts until the date just paid, not the one it had.
+- One rule sets the date, on deleting a line and on moving it to another year (`follow_the_payments`): a licence expires on the later of **the date it had before any payment** (`expiration_before_payments`) and **the last year a completed line still pays for**. Adjusting the date step by step instead gave years away or cut paid ones, depending on the order.
+- A title that payments **renewed** stays, with that date. Licences renewed before 2026-12-29 did not keep the date they had: it is taken as 31 December of the year before the first one paid.
+- A title that payments **gave** (`title_given_by_payment`) goes with the last of them. A licence that is only the title is annulled, and its member pays again like one without licence; one with a grade keeps the grade. Paying an annulled one again starts over: it lasts until the date just paid.
+- A date or a title the federation sets by hand no longer depends on payments: deleting them does not take it back.
 - The insurance that came from that payment is annulled, the RC of a title included.
 - If another completed line still pays for the same thing, it is kept and tied to that other payment. A Fukushidoin line does not pay for a Shidoin the member also holds. An imported title line does not shelter an RC of another payment: its creation date is the day of the import, not the day it was paid.
 
-It is taken back **before** the line is deleted: a failure half way leaves a payment to delete again, never a title nobody paid for.
+It is taken back **before** the line is deleted: a failure half way leaves a payment to delete again, never a title nobody paid for. Changes to payment lines run one at a time (`one_change_at_a_time`), or two lines deleted at once would each take the other for the one that still pays. That lock lives in the process: the API runs a single worker, and with more it has to move to the database.
 
 A kyu or dan licence is the exception: it stays in force until its date and shows as unpaid, agreed with the secretary on 2026-11-24. Refunding a payment, marking a line as pending or changing its type takes nothing back yet. A title removed by paying a grade does not return when that grade payment is deleted: only the federation gives it back.
 

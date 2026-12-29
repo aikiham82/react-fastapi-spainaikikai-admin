@@ -40,4 +40,4 @@ def test_a_licence_stored_before_those_fields_existed_reads_without_them(reposit
 
     stored = repository._to_domain(older)
 
-    assert (stored.title_given_by_payment, stored.expiration_before_payments) == (False, None)
+    assert (stored.title_given_by_payment, stored.expiration_before_payments) == (None, None)

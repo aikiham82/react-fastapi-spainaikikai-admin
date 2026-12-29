@@ -197,10 +197,7 @@ export const MemberStatusBoard = () => {
     if (!row.license_paid || !paymentId) return setPaying({ row, items: row.licence_item ? [row.licence_item] : [], year });
     setConfirming({
       title: `¿Quitar el pago de la licencia ${year} de ${fullName(row)}?`,
-      description: `Se borrará este pago. ${
-        getDeletionConsequence(row.license_payment_type ?? '') ||
-        'La licencia seguirá en vigor hasta su fecha, pero aparecerá como sin pagar.'
-      }`,
+      description: `Se borrará este pago. ${getDeletionConsequence(row.license_payment_type ?? '')}`,
       action: 'Quitar el pago',
       onConfirm: () => deleteMemberPayment(paymentId),
     });

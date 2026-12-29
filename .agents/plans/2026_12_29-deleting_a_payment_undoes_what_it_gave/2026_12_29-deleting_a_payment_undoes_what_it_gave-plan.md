@@ -103,4 +103,14 @@ The review replayed real payment histories and found five that still ended with 
 - The status board offers an annulled insurance only when a line of its own kind still pays for it, and warns by the type of the line deleted (`license_payment_type`).
 - A line the repository could not delete is an error instead of a silent 204.
 
+## Changes after QA (2026-12-29)
+
+Security QA answered NO SHIP: the date was adjusted step by step, so some orders of paying, moving and deleting still gave a year away and others cut a paid one. It is now recomputed by one rule, shared by deleting and moving a line: the later of the date it had before any payment and the last year still paid.
+
+- A date or title set by the federation is kept whatever payments are deleted.
+- A member whose only licence is an annulled title pays like one without licence, so a mistaken title can be corrected.
+- A club cannot delete a whole transaction once one of its members is in another club, as already happened with a single line.
+- Changes to payment lines run one at a time.
+- Screens: air beside "Renovar", and every place that deletes a kyu or dan payment says the licence stays in force.
+
 Both holes closed with [Codely](https://codely.com) AI tooling. 🔐 < ↩️ < 🧾

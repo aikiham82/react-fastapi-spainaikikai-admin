@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { HeartPulse, ShieldCheck, ShieldPlus, type LucideIcon } from 'lucide-react';
 import { Avatar, IconTile } from '@/components/ui/graphic';
+import { cn } from '@/lib/utils';
 import { ListPager } from '@/core/components/ListPager';
 import { useInsuranceContext } from '../hooks/useInsuranceContext';
 import type { Insurance, InsuranceType } from '../data/schemas/insurance.schema';
@@ -242,7 +243,10 @@ export const InsuranceList = () => {
                 <li
                   key={insurance.id}
                   onClick={() => openDetail(insurance)}
-                  className="flex cursor-pointer items-start gap-3 rounded-[18px] bg-card p-3.5 pr-1.5 shadow-card transition-colors active:bg-muted/60"
+                  className={cn(
+                    'flex cursor-pointer items-start gap-3 rounded-[18px] bg-card p-3.5 shadow-card transition-colors active:bg-muted/60',
+                    actions.length > 0 && 'pr-1.5'
+                  )}
                 >
                   <Avatar name={memberNameOf(insurance)} size="md" />
                   <div className="min-w-0 flex-1 space-y-2">
@@ -338,7 +342,7 @@ export const InsuranceList = () => {
                       <td className="px-3 py-3">
                         <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                       </td>
-                      <td className="px-1 py-1.5">
+                      <td className={cn('py-1.5', actions.length > 0 ? 'px-1' : 'pl-1 pr-4')}>
                         <span className="flex items-center justify-end gap-1" onClick={(event) => event.stopPropagation()}>
                           {renewalOf(insurance)}
                           {actions.length > 0 && <RowActions label={insurance.member_name || 'seguro'} actions={actions} />}

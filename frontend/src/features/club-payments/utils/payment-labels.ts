@@ -54,5 +54,8 @@ export const getDeletionConsequence = (paymentType: string): string => {
   if (paymentType === 'seguro_accidentes' || paymentType === 'seguro_rc') {
     return 'El seguro que se dio de alta con este pago se anulará si no lo cubre otro pago.'
   }
+  if (paymentType.startsWith('licencia_')) {
+    return 'La licencia seguirá en vigor hasta su fecha, pero aparecerá como sin pagar.'
+  }
   return ''
 }

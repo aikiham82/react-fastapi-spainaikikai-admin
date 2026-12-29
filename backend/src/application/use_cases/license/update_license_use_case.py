@@ -46,7 +46,7 @@ class UpdateLicenseUseCase:
         if technical_grade is not None:
             license.technical_grade = TechnicalGrade(technical_grade)
         if instructor_category is not None:
-            license.instructor_category = InstructorCategory(instructor_category)
+            license.name_title_by_hand(InstructorCategory(instructor_category))
         if age_category is not None:
             license.age_category = AgeCategory(age_category)
         if is_renewed is not None:

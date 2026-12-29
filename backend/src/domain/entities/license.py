@@ -45,6 +45,10 @@ class AgeCategory(str, Enum):
 GRADE_NUMBERS = {TechnicalGrade.KYU: range(1, 7), TechnicalGrade.DAN: range(1, 11)}
 
 
+def end_of_year(year: int) -> datetime:
+    return datetime(year, 12, 31, 23, 59, 59)
+
+
 @dataclass
 class License:
     """License domain entity representing a federation license.
@@ -70,7 +74,7 @@ class License:
     instructor_category: InstructorCategory = InstructorCategory.NONE
     age_category: AgeCategory = AgeCategory.ADULTO
     last_payment_id: Optional[str] = None  # Track the last payment for this license
-    title_given_by_payment: bool = False
+    title_given_by_payment: Optional[bool] = None
     expiration_before_payments: Optional[datetime] = None
 
     def __post_init__(self):
@@ -143,18 +147,23 @@ class License:
             self.expiration_before_payments = None
             self.title_given_by_payment = self.instructor_category != InstructorCategory.NONE
         else:
-            created_by_a_title_payment = self.holds_only_a_title() and self.last_payment_id and not self.is_renewed
-            self.title_given_by_payment = self.title_given_by_payment or bool(created_by_a_title_payment)
-            if not self.title_given_by_payment and self.expiration_before_payments is None:
-                self.expiration_before_payments = self.expiration_date
+            if self.title_given_by_payment is None:
+                self.title_given_by_payment = (
+                    self.holds_only_a_title() and self.last_payment_id is not None and not self.is_renewed
+                )
+            if not self.title_given_by_payment and self.expiration_before_payments is None and self.expiration_date:
+                self.expiration_before_payments = (
+                    end_of_year(min(self.expiration_date.year, expiration_date.year) - 1)
+                    if self.last_payment_id else self.expiration_date
+                )
             self.expiration_date = max(expiration_date, self.expiration_date or expiration_date)
         self.renewal_date = datetime.utcnow()
         self.is_renewed = True
         self.status = LicenseStatus.ACTIVE
         self.last_payment_id = payment_id
 
-    def expire_back_on(self, expiration_date: datetime) -> None:
-        """Bring its expiration back to an earlier date."""
+    def expire_on(self, expiration_date: datetime) -> None:
+        """Move its expiration, keeping an issue date that does not fall after that year."""
         first_day = datetime(expiration_date.year, 1, 1)
         self.update_dates(min(self.issue_date or first_day, first_day), expiration_date)
 
@@ -166,6 +175,13 @@ class License:
         self.update_dates(issue_date, expiration_date)
         if changes:
             self.expiration_before_payments = expiration_date
+            self.title_given_by_payment = False
+
+    def name_title_by_hand(self, title: InstructorCategory) -> None:
+        """Set the title the federation decides: a new one was not given by any payment."""
+        if title != self.instructor_category:
+            self.title_given_by_payment = False
+        self.instructor_category = title
 
     def give_up_title(self) -> None:
         """Stop holding the title: a licence that is nothing else is annulled, the rest keep their grade."""
@@ -239,11 +255,11 @@ class License:
 
 
 def current_licences(licences: List[License]) -> List[License]:
-    """The licences that speak for a member: the active ones, else the ones not annulled, else all of them."""
+    """The licences that speak for a member: the active ones, else the ones not annulled, else the annulled grades."""
     return (
         [licence for licence in licences if licence.status == LicenseStatus.ACTIVE]
         or [licence for licence in licences if licence.status != LicenseStatus.REVOKED]
-        or licences
+        or [licence for licence in licences if not licence.holds_only_a_title()]
     )
 
 
@@ -289,9 +305,9 @@ def payable_licence_items(
     A member without licence gets a title only when identified by DNI, so a club cannot register again someone
     who already holds a licence and make them an instructor.
     """
-    if not licences:
-        return LICENCE_ITEMS if identified else GRADE_ITEMS
     current = current_licences(licences)
+    if not current:
+        return LICENCE_ITEMS if identified else GRADE_ITEMS
     title = title_among(current)
     if title != InstructorCategory.NONE:
         return frozenset({title.value})
@@ -305,7 +321,7 @@ def payable_licence_items_for_year(
     payable = payable_licence_items(licences, birth_date, today, identified)
     if payment_year >= today.year:
         return payable
-    return payable | GRADE_ITEMS if licences else GRADE_ITEMS
+    return payable | GRADE_ITEMS if current_licences(licences) else GRADE_ITEMS
 
 
 def payable_licence_items_for_new_payment(
@@ -316,6 +332,7 @@ def payable_licence_items_for_new_payment(
     Only for new payments: turning a paid title line into a grade would lower its price and keep the title and its RC.
     """
     payable = payable_licence_items_for_year(licences, birth_date, today, payment_year, identified)
-    if not licences:
+    current = current_licences(licences)
+    if not current:
         return payable
-    return payable | {_grade_item(grade_licence_among(current_licences(licences)), birth_date, today)}
+    return payable | {_grade_item(grade_licence_among(current), birth_date, today)}

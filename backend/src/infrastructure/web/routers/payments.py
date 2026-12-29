@@ -591,12 +591,17 @@ async def delete_payment(
     force: bool = False,
     get_delete_use_case=Depends(get_delete_payment_use_case),
     payment_repository=Depends(get_payment_repository),
+    member_payment_repository=Depends(get_member_payment_repository),
     member_repository=Depends(get_member_repository),
     ctx: AuthContext = Depends(get_auth_context),
 ):
     """Delete payment with cascade (MemberPayments -> Invoice -> Payment).
-    force=true required for Redsys COMPLETED payments. Super admin, or the admin of the payment's club."""
+    force=true required for Redsys COMPLETED payments. Super admin, or the admin of the payment's club while its
+    members still belong to it."""
     await _require_stored_payment_access(ctx, payment_id, payment_repository, member_repository)
+    if not ctx.is_super_admin:
+        for line in await member_payment_repository.find_by_payment_id(payment_id):
+            await require_member_access(ctx, line.member_id, member_repository, PAYMENT_DENIED)
     try:
         await get_delete_use_case.execute(payment_id, force=force)
     except PaymentNotFoundError as e:

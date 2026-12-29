@@ -54,7 +54,7 @@ class MongoDBLicenseRepository(LicenseRepositoryPort):
             instructor_category=InstructorCategory(instructor_category_val),
             age_category=AgeCategory(age_category_val),
             last_payment_id=doc.get("last_payment_id"),
-            title_given_by_payment=doc.get("title_given_by_payment", False),
+            title_given_by_payment=doc.get("title_given_by_payment"),
             expiration_before_payments=doc.get("expiration_before_payments"),
         )
         # Update status based on expiration date so expired licenses
