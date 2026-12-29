@@ -110,26 +110,17 @@ describe('InsuranceList', () => {
     expect(screen.getAllByText('Caducado').length).toBeGreaterThan(0)
   })
 
-  it('hides edit and delete when the role cannot use them', async () => {
-    context.allowed = new Set(['read', 'create'])
+  it('lets a club admin read but not create, edit or delete', async () => {
+    context.allowed = new Set(['read'])
     renderWithProviders(<InsuranceList />)
 
+    expect(screen.queryByRole('button', { name: 'Nuevo seguro' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Acciones de/ })).not.toBeInTheDocument()
     await userEvent.click(screen.getAllByText('Ana Example')[0])
 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument()
-  })
-
-  it('lets a club admin edit but not delete', async () => {
-    context.allowed = new Set(['read', 'create', 'update'])
-    renderWithProviders(<InsuranceList />)
-
-    await userEvent.click(screen.getAllByRole('button', { name: /Acciones de/ })[0])
-
-    expect(await screen.findByRole('menuitem', { name: 'Editar' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: 'Eliminar' })).not.toBeInTheDocument()
   })
 
   it('asks for confirmation before deleting', async () => {

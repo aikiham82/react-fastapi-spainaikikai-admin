@@ -46,6 +46,10 @@ userRole = global_role === 'super_admin' ? 'super_admin'
 
 A user can be neither a super admin nor a club admin: a plain member (`club_role = member`), or an account with no linked member, which is what public self-registration creates. A check written as `if ctx.is_club_admin: <verify the club>` lets both through unchecked. Write the requirement first (`require_club_admin_ctx`, or the router-level `require_admin_access`) and the club comparison second.
 
+### Licences and insurances are written only by the federation
+
+Creating, editing or deleting a licence or an insurance by hand is for the super admin: `require_super_admin` on every `POST`, `PUT` and `DELETE` of `/licenses` and `/insurances`. A club admin reads those of their club and gets new ones by **paying** them ("Renovar" or Pagos). Until 2026-12-29 a club could create an RC in force with no payment, or edit an accident insurance into one; the owner closed both.
+
 What a club admin may do with the logins of their members is in [`club-admins-manage-member-access.md`](club-admins-manage-member-access.md).
 
 ## 🏆 Benefits

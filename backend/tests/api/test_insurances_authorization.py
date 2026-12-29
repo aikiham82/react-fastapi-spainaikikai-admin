@@ -179,7 +179,7 @@ class TestInsurancesAuthorization:
         assert response.status_code == status.HTTP_200_OK
         use_cases.get_all.execute.assert_called_once_with(0, OTHER_CLUB, None)
 
-    def test_a_club_admin_works_with_insurances_of_their_own_club(self, client_as):
+    def test_a_club_admin_reads_the_insurances_of_their_own_club_but_never_writes_them(self, client_as, use_cases):
         responses = every_request(client_as(club_admin()), OWN_MEMBER)
 
         assert {name: r.status_code for name, r in responses.items()} == {
@@ -187,10 +187,13 @@ class TestInsurancesAuthorization:
             "list by member": status.HTTP_200_OK,
             "by member": status.HTTP_200_OK,
             "detail": status.HTTP_200_OK,
-            "create": status.HTTP_201_CREATED,
-            "update": status.HTTP_200_OK,
-            "delete": status.HTTP_204_NO_CONTENT,
+            "create": status.HTTP_403_FORBIDDEN,
+            "update": status.HTTP_403_FORBIDDEN,
+            "delete": status.HTTP_403_FORBIDDEN,
         }
+        use_cases.create.execute.assert_not_called()
+        use_cases.update.execute.assert_not_called()
+        use_cases.delete.execute.assert_not_called()
 
     def test_a_super_admin_works_with_insurances_of_any_club(self, client_as):
         responses = every_request(client_as(super_admin(), stored_member_id=FOREIGN_MEMBER), FOREIGN_MEMBER)

@@ -20,7 +20,7 @@ from src.domain.entities.license import (
     grade_licence_among,
     title_among,
 )
-from src.domain.entities.insurance import InsuranceType
+from src.domain.entities.insurance import InsuranceStatus, InsuranceType
 from src.domain.entities.payment import PaymentType, PaymentStatus, UNFINISHED_PAYMENT_STATUSES
 from src.domain.entities.member_payment import ITEM_TYPE_TO_MEMBER_PAYMENT_TYPE, MemberPaymentStatus, MemberPaymentType
 
@@ -105,6 +105,8 @@ class PrefillAnnualPaymentUseCase:
         # 4. Build a map of member_id -> insurance type keys
         member_insurance_map: dict = {}
         for ins in insurances:
+            if ins.status == InsuranceStatus.CANCELLED:
+                continue
             mid = ins.member_id
             if mid not in member_insurance_map:
                 member_insurance_map[mid] = set()

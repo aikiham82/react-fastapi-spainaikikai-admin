@@ -10,6 +10,8 @@ A club admin sees and changes the payments of **their own club** the same way th
 
 **Except card payments the federation received.** A Redsys payment that is `COMPLETED` or `REFUNDED` (`Payment.is_received_by_card`), and every line inside it, stays with the super admin: a club admin cannot edit, delete (not even with `force`) or refund it (`require_not_received_by_card`, answering "Los pagos con tarjeta solo los modifica la federación"). Each line in the history and club lists carries `received_by_card`, worked out from its transaction whatever the line's own status, and the panel hides Editar/Eliminar for those lines (`useCanChangePaymentLine`).
 
+**Except payments of a member who has moved to another club.** Neither their line nor the whole transaction can be deleted by the old club: it would take back the title and the RC of someone who is no longer theirs. The federation does it.
+
 The backend holds them to their club on every write:
 
 - A transaction is checked by its club (`_require_stored_payment_access` in `payments.py`). A payment line is checked by its member's club **and** its parent transaction's club (`_require_line_access` in `member_payments.py`): a member who moved club keeps lines paid through the old club, and only the super admin changes those.

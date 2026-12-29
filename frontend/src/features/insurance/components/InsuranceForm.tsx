@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useInsuranceContext } from '../hooks/useInsuranceContext';
 import type { Insurance, CreateInsuranceRequest, InsuranceType } from '../data/schemas/insurance.schema';
-import { usePermissions } from '@/core/hooks/usePermissions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,7 +31,6 @@ interface InsuranceFormProps {
 
 export const InsuranceForm = ({ open, onOpenChange, insurance, memberOptions = [] }: InsuranceFormProps) => {
   const { createInsurance, updateInsurance } = useInsuranceContext();
-  const { isAssociationAdmin } = usePermissions();
   const isEditing = !!insurance;
 
   const [formData, setFormData] = useState<CreateInsuranceRequest>({
@@ -245,7 +243,7 @@ export const InsuranceForm = ({ open, onOpenChange, insurance, memberOptions = [
             </div>
           </div>
 
-          {isEditing && insurance && isAssociationAdmin() && (
+          {insurance && (
             <AnnulmentPanel
               annulled={insurance.status === 'cancelled'}
               annulledText="Anulado: no cuenta como vigente aunque sus fechas lo sean."

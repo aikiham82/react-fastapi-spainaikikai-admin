@@ -120,6 +120,7 @@ class MemberStatusRowResponse(BaseModel):
     insurance_summary: Optional[InsuranceSummary] = None
     license_paid: bool = False
     license_payment_id: Optional[str] = None
+    license_payment_type: Optional[str] = None
     licence_item: Optional[str] = None
     accident_insurance_id: Optional[str] = None
     accident_insurance_annulled: bool = False

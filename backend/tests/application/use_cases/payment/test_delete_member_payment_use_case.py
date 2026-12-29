@@ -9,7 +9,7 @@ from src.domain.entities.member_payment import (
     MemberPaymentType,
 )
 from src.domain.entities.payment import Payment, PaymentStatus, PaymentMethod
-from src.domain.exceptions.payment import MemberPaymentNotFoundError
+from src.domain.exceptions.payment import InvalidPaymentDataError, MemberPaymentNotFoundError
 
 
 # ---------------------------------------------------------------------------
@@ -72,6 +72,8 @@ def use_case(mock_repos):
     return DeleteMemberPaymentUseCase(
         member_payment_repository=mock_repos["mp_repo"],
         payment_repository=mock_repos["payment_repo"],
+        license_repository=AsyncMock(),
+        insurance_repository=AsyncMock(),
     )
 
 
@@ -185,9 +187,9 @@ class TestDeleteMemberPaymentUseCase:
         mock_repos["mp_repo"].delete = AsyncMock(return_value=False)
         mock_repos["payment_repo"].find_by_id = AsyncMock(return_value=None)
 
-        result = await use_case.execute("mp1")
+        with pytest.raises(InvalidPaymentDataError):
+            await use_case.execute("mp1")
 
-        assert result is False
         mock_repos["mp_repo"].find_by_payment_id.assert_not_called()
         mock_repos["payment_repo"].update.assert_not_called()
 

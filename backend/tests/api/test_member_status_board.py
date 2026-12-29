@@ -1,5 +1,7 @@
 """The member status board shows, per member, the licence of the year paid next to what is in force."""
 
+import sys
+from dataclasses import replace
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -10,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from src.domain.entities.club import Club
 from src.domain.entities.insurance import Insurance, InsuranceStatus, InsuranceType, insurance_season_year
-from src.domain.entities.license import InstructorCategory, License, TechnicalGrade
+from src.domain.entities.license import InstructorCategory, License, LicenseStatus, TechnicalGrade
 from src.domain.entities.member import Member, MemberStatus
 from src.domain.entities.member_payment import MemberPayment, MemberPaymentStatus, MemberPaymentType
 from src.infrastructure.web.dependencies import (
@@ -178,7 +180,8 @@ def test_with_a_licence_and_a_title_the_licence_line_is_the_one_unticked():
         get_member_payment_repository: lambda: SimpleNamespace(find_by_member_ids_year=lines),
     }
     rows = TestClient(app).get("/api/v1/members/status-board", params={"payment_year": YEAR}).json()
-    assert next(r for r in rows if r["member_id"] == "dan")["license_payment_id"] == "mp-dan"
+    dan = next(r for r in rows if r["member_id"] == "dan")
+    assert (dan["license_payment_id"], dan["license_payment_type"]) == ("mp-dan", "licencia_dan")
 
 
 @pytest.mark.parametrize("member_id, item", [
@@ -186,6 +189,16 @@ def test_with_a_licence_and_a_title_the_licence_line_is_the_one_unticked():
 ])
 def test_each_row_names_the_licence_a_tick_would_pay(board, member_id, item):
     assert board[member_id]["licence_item"] == item
+
+
+def test_a_tick_pays_no_title_for_a_member_whose_only_title_was_annulled(monkeypatch):
+    annulled = replace(licence("unlicensed", "Fukushidoin", InstructorCategory.FUKUSHIDOIN), status=LicenseStatus.REVOKED)
+    monkeypatch.setattr(sys.modules[__name__], "LICENCES", [*LICENCES, annulled])
+
+    rows = build_client(super_admin()).get("/api/v1/members/status-board", params={"payment_year": YEAR}).json()
+
+    row = next(r for r in rows if r["member_id"] == "unlicensed")
+    assert (row["licence_item"], row["license_summary"]) == (None, None)
 
 
 def accident(insurance_id: str, end_date, annulled: bool = False, status=InsuranceStatus.ACTIVE) -> Insurance:
@@ -197,14 +210,14 @@ def accident(insurance_id: str, end_date, annulled: bool = False, status=Insuran
     return insurance
 
 
-def kyu_row_with(insurances: list) -> dict:
+def kyu_row_with(insurances: list, year: int = YEAR) -> dict:
     app = FastAPI()
     app.include_router(router, prefix="/api/v1")
     app.dependency_overrides = {
         **dependency_overrides(super_admin()),
         get_insurance_repository: lambda: SimpleNamespace(find_by_member_ids=AsyncMock(return_value=insurances)),
     }
-    rows = TestClient(app).get("/api/v1/members/status-board", params={"payment_year": YEAR}).json()
+    rows = TestClient(app).get("/api/v1/members/status-board", params={"payment_year": year}).json()
     return next(r for r in rows if r["member_id"] == "kyu")
 
 
@@ -221,6 +234,38 @@ def test_an_insurance_expired_by_date_is_not_offered():
 def test_an_annulled_insurance_still_in_its_dates_can_be_reactivated():
     row = kyu_row_with([accident("ac-annulled", IN_FORCE, annulled=True)])
     assert (row["accident_insurance_id"], row["accident_insurance_annulled"]) == ("ac-annulled", True)
+
+
+def test_an_annulled_insurance_whose_payment_was_deleted_is_paid_again():
+    unpaid = replace(accident("ac-unpaid", IN_FORCE, annulled=True), payment_id="pay-deleted")
+    row = kyu_row_with([unpaid])
+    assert (row["accident_insurance_id"], row["accident_insurance_annulled"]) == (None, False)
+
+
+SEASON = insurance_season_year(datetime.utcnow())
+
+
+def annulled_and_paid(insurance_type: InsuranceType) -> Insurance:
+    insurance = accident("ins-paid", IN_FORCE, annulled=True)
+    return replace(insurance, insurance_type=insurance_type, payment_id="pay-1")
+
+
+def test_an_annulled_insurance_whose_payment_remains_can_be_reactivated(monkeypatch):
+    monkeypatch.setitem(LINES, SEASON, [line("kyu", MemberPaymentType.SEGURO_ACCIDENTES, SEASON)])
+    row = kyu_row_with([annulled_and_paid(InsuranceType.ACCIDENT)])
+    assert (row["accident_insurance_id"], row["accident_insurance_annulled"]) == ("ins-paid", True)
+
+
+def test_an_annulled_rc_of_a_title_of_the_year_before_can_be_reactivated(monkeypatch):
+    monkeypatch.setitem(LINES, SEASON - 1, [line("kyu", MemberPaymentType.TITULO_SHIDOIN, SEASON - 1)])
+    row = kyu_row_with([annulled_and_paid(InsuranceType.CIVIL_LIABILITY)], year=SEASON)
+    assert (row["rc_insurance_id"], row["rc_insurance_annulled"]) == ("ins-paid", True)
+
+
+def test_a_licence_left_in_the_same_payment_does_not_pay_for_the_insurance(monkeypatch):
+    monkeypatch.setitem(LINES, SEASON, [line("kyu", MemberPaymentType.LICENCIA_KYU, SEASON)])
+    row = kyu_row_with([annulled_and_paid(InsuranceType.ACCIDENT)])
+    assert row["accident_insurance_id"] is None
 
 
 def test_among_several_in_their_dates_the_latest_end_date_wins():

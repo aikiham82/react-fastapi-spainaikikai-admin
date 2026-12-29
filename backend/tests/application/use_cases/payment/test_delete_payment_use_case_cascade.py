@@ -103,16 +103,8 @@ def use_case(mock_repos):
         payment_repository=mock_repos["payment_repo"],
         member_payment_repository=mock_repos["mp_repo"],
         invoice_repository=mock_repos["invoice_repo"],
-    )
-
-
-@pytest.fixture
-def use_case_no_cascade(mock_repos):
-    """DeletePaymentUseCase with only payment_repository (tests backward compat)."""
-    from src.application.use_cases.payment.delete_payment_use_case import DeletePaymentUseCase
-
-    return DeletePaymentUseCase(
-        payment_repository=mock_repos["payment_repo"],
+        license_repository=AsyncMock(),
+        insurance_repository=AsyncMock(),
     )
 
 
@@ -298,22 +290,6 @@ class TestDeletePaymentUseCaseCascade:
 
         mock_repos["payment_repo"].delete.assert_called_once_with("pay-1")
         assert result is True
-
-    # --- No cascade repos (backward compatibility) ---------------------------
-
-    async def test_without_cascade_repos_deletes_payment_only(
-        self, use_case_no_cascade, mock_repos
-    ):
-        """When repos are None (old callers), must still delete payment without error."""
-        payment = _make_payment("pay-1")
-        mock_repos["payment_repo"].find_by_id = AsyncMock(return_value=payment)
-
-        result = await use_case_no_cascade.execute("pay-1")
-
-        assert result is True
-        mock_repos["payment_repo"].delete.assert_called_once_with("pay-1")
-        mock_repos["mp_repo"].find_by_payment_id.assert_not_called()
-        mock_repos["invoice_repo"].find_by_payment_id.assert_not_called()
 
     # --- Invoice with no id --------------------------------------------------
 

@@ -172,8 +172,8 @@ async def create_insurance(
     get_create_use_case = Depends(get_create_insurance_use_case),
     ctx: AuthContext = Depends(get_auth_context)
 ):
-    """Create a new insurance."""
-    await _require_access_to_member(ctx, insurance_data.member_id)
+    """Create an insurance by hand. Super admin only: a club gets one by paying it."""
+    require_super_admin(ctx)
 
     insurance = await get_create_use_case.execute(
         member_id=insurance_data.member_id,
@@ -193,15 +193,10 @@ async def update_insurance(
     insurance_id: str,
     insurance_data: InsuranceUpdate,
     get_update_use_case = Depends(get_update_insurance_use_case),
-    get_insurance_use_case_instance = Depends(get_insurance_use_case),
     ctx: AuthContext = Depends(get_auth_context)
 ):
-    """Update insurance. Only a super admin annuls or reactivates one."""
-    require_club_admin_ctx(ctx)
-    if insurance_data.annulled is not None:
-        require_super_admin(ctx)
-    existing_insurance = await get_insurance_use_case_instance.execute(insurance_id)
-    await _require_access_to_member(ctx, existing_insurance.member_id)
+    """Update insurance. Super admin only."""
+    require_super_admin(ctx)
 
     update_data = insurance_data.model_dump(exclude_none=True)
     insurance = await get_update_use_case.execute(insurance_id, **update_data)
@@ -212,13 +207,10 @@ async def update_insurance(
 async def delete_insurance(
     insurance_id: str,
     get_delete_use_case = Depends(get_delete_insurance_use_case),
-    get_insurance_use_case_instance = Depends(get_insurance_use_case),
     ctx: AuthContext = Depends(get_auth_context)
 ):
-    """Delete insurance."""
-    require_club_admin_ctx(ctx)
-    existing_insurance = await get_insurance_use_case_instance.execute(insurance_id)
-    await _require_access_to_member(ctx, existing_insurance.member_id)
+    """Delete insurance. Super admin only."""
+    require_super_admin(ctx)
 
     await get_delete_use_case.execute(insurance_id)
     return None

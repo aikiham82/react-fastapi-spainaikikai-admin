@@ -8,7 +8,7 @@ import { defaultPaymentYear } from '@/core/utils/defaultPaymentYear'
 import { useMemberPaymentHistoryQuery } from '@/features/member-payments/hooks/queries/useMemberPaymentQueries'
 import type { MemberPayment } from '@/features/member-payments/data/schemas/member-payment.schema'
 import { formatCurrency } from '@/core/utils/format'
-import { getPaidLabel, getPaymentTypeLabel, getStatusLabel } from '../utils/payment-labels'
+import { getDeletionConsequence, getPaidLabel, getPaymentTypeLabel, getStatusLabel } from '../utils/payment-labels'
 import { LineActions } from './LineActions'
 import { useDeleteMemberPaymentMutation } from '../hooks/mutations/usePaymentAdminMutations'
 import { MemberPaymentEditModal } from './MemberPaymentEditModal'
@@ -117,7 +117,7 @@ export function MemberPaymentLines({ memberId, memberName, clubId, clubName }: M
         isLoading={isDeleting}
         title="Eliminar línea de pago"
         description={deleting
-          ? `${deleting.payment_year} · ${getPaymentTypeLabel(deleting.payment_type)} · ${formatCurrency(deleting.amount)}. Esta acción no se puede deshacer.`
+          ? `${deleting.payment_year} · ${getPaymentTypeLabel(deleting.payment_type)} · ${formatCurrency(deleting.amount)}. ${getDeletionConsequence(deleting.payment_type)} Esta acción no se puede deshacer.`
           : ''}
       />
 

@@ -43,7 +43,7 @@ async def find_completed_member_payments(
             in_season_year if year == season_year
             else await repository.find_by_member_ids_year(member_ids, year, status=MemberPaymentStatus.COMPLETED)
         )
-        if mp.payment_type in TITLE_PAYMENT_TYPES and insurance_season_year(mp.created_at) == season_year
+        if mp.payment_type in TITLE_PAYMENT_TYPES and mp.season_covered == season_year
     ]
     return [
         mp for mp in in_form_year if mp.payment_type not in INSURANCE_PAYMENT_TYPES

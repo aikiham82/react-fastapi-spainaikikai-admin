@@ -44,6 +44,7 @@ from src.infrastructure.web.routers.members import member_status_rows
 from src.domain.entities.license import LicenseStatus, TechnicalGrade, InstructorCategory, AgeCategory
 from src.domain.entities.insurance import Insurance, InsuranceType, InsuranceStatus
 from src.domain.exceptions.insurance import InvalidInsuranceDataError
+from src.domain.spain_time import date_in_spain
 from src.domain.entities.member_payment import (
     IMPORTED_PAYMENT_PREFIX,
     PAYMENT_TYPE_LABELS,
@@ -322,6 +323,8 @@ def _build_excel(title: str, column_registry: list, data_rows: list, columns: Op
             cell = ws.cell(row=row_idx, column=col_idx, value=_storable_in_excel(extractor(item)))
             if cell.data_type in ("f", "e"):
                 cell.data_type = "s"
+            elif cell.is_date:
+                cell.number_format = "dd/mm/yyyy"
 
     for col in ws.columns:
         max_length = 0
@@ -586,11 +589,13 @@ async def export_insurances(
             'insurance_company': ins.insurance_company or '',
             'coverage_amount': str(ins.coverage_amount) if ins.coverage_amount else '',
             'status': ins.effective_status.value,
+            'issue_date': date_in_spain(ins.created_at),
             'start_date': ins.start_date.strftime('%d/%m/%Y') if ins.start_date else '',
             'end_date': ins.end_date.strftime('%d/%m/%Y') if ins.end_date else '',
         })()
 
-    rows = [_make_ins_row(ins) for ins in insurances]
+    newest_first = sorted(insurances, key=lambda ins: ins.created_at, reverse=True)
+    rows = [_make_ins_row(ins) for ins in newest_first]
 
     registry = [
         ("policy_number", "Nº Póliza", lambda r: r.policy_number),
@@ -604,6 +609,7 @@ async def export_insurances(
         ("insurance_company", "Compañía", lambda r: r.insurance_company),
         ("coverage_amount", "Cobertura", lambda r: r.coverage_amount),
         ("status", "Estado", lambda r: r.status),
+        ("issue_date", "Fecha Emisión", lambda r: r.issue_date),
         ("start_date", "Fecha Inicio", lambda r: r.start_date),
         ("end_date", "Fecha Fin", lambda r: r.end_date),
     ]
@@ -958,6 +964,12 @@ async def export_payments(
     year = year or payment_year
     lines = await use_case.execute(year)
 
+    def paid_at(line):
+        paid = line.line_payment.paid
+        return paid.payment_date if paid else None
+
+    newest_first = sorted(lines, key=lambda r: paid_at(r) or datetime.min, reverse=True)
+
     registry = [
         ("club", "Club", lambda r: r.club.name),
         ("first_name", "Nombre", lambda r: r.member.first_name),
@@ -968,10 +980,11 @@ async def export_payments(
         ("concept", "Concepto", lambda r: r.payment.concept),
         ("amount", "Monto", lambda r: r.payment.amount),
         ("status", "Estado", lambda r: r.payment.status.value),
+        ("paid_at", "Fecha Pago", lambda r: date_in_spain(paid_at(r)) if paid_at(r) else None),
         ("payment_year", "Año", lambda r: r.payment.payment_year),
     ]
 
-    output = _build_excel("Pagos", registry, lines, columns)
+    output = _build_excel("Pagos", registry, newest_first, columns)
     filename = f"pagos_export_{year or 'todos'}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
 
     return StreamingResponse(

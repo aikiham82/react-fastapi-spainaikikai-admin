@@ -10,7 +10,9 @@ from src.domain.entities.license import (
     License,
     LicenseStatus,
     TechnicalGrade,
+    current_licences,
     payable_licence_items,
+    payable_licence_items_for_new_payment,
 )
 
 pytestmark = [pytest.mark.unit]
@@ -73,3 +75,21 @@ def test_a_member_without_licence_identified_by_dni_may_also_be_paid_a_title():
 def test_a_child_turns_adult_the_day_after_being_fourteen():
     assert "kyu_infantil" in payable_licence_items([licence(KYU)], datetime(2012, 11, 5), TODAY)
     assert "kyu" in payable_licence_items([licence(KYU)], datetime(2011, 11, 4), TODAY)
+
+
+ONLY_AN_ANNULLED_TITLE = [licence(instructor=SHIDOIN, status=LicenseStatus.REVOKED, text="Shidoin")]
+
+
+@pytest.mark.parametrize("identified", [True, False])
+@pytest.mark.parametrize("payable", [payable_licence_items, payable_licence_items_for_new_payment])
+def test_a_member_whose_only_title_was_annulled_pays_like_one_without_licence(payable, identified):
+    year = () if payable is payable_licence_items else (TODAY.year,)
+
+    assert (payable(ONLY_AN_ANNULLED_TITLE, ADULT, TODAY, *year, identified=identified)
+            == payable([], ADULT, TODAY, *year, identified=identified))
+
+
+def test_an_annulled_grade_still_speaks_for_the_member():
+    annulled = [licence(KYU, status=LicenseStatus.REVOKED, text="3º Kyu")]
+
+    assert current_licences(annulled) == annulled
