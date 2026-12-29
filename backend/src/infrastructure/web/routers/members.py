@@ -249,7 +249,7 @@ async def get_member_status_board(
 
 def _licence_item(licences: List[License], birth_date, identified: bool) -> Optional[str]:
     """The licence a tick on the status board pays: the title or grade the member holds; none without a licence."""
-    if not licences:
+    if not current_licences(licences):
         return None
     items = payable_licence_items(licences, birth_date, datetime.utcnow(), identified)
     return next(iter(items - {"dan"}), "dan")

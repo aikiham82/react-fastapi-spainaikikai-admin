@@ -1,6 +1,5 @@
 """Take back the title and the insurance a payment line granted, before the line is deleted."""
 
-import asyncio
 from dataclasses import replace
 from datetime import datetime
 from typing import List, Optional
@@ -15,7 +14,6 @@ from src.domain.entities.license import InstructorCategory, License, LicenseStat
 from src.domain.entities.member_payment import TITLE_PAYMENT_TYPES, MemberPayment
 
 IMPORTED_PAYMENT_PREFIX = "import_"
-one_change_at_a_time = asyncio.Lock()
 
 
 async def take_back_what_it_gave(

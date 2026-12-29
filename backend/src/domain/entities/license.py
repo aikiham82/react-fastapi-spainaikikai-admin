@@ -143,6 +143,7 @@ class License:
     def renew_with_payment(self, payment_id: str, expiration_date: datetime) -> None:
         """Put it in force until that date, remembering what it had before being paid; one annulled starts over."""
         if self.status == LicenseStatus.REVOKED:
+            self.issue_date = datetime(expiration_date.year, 1, 1)
             self.expiration_date = expiration_date
             self.expiration_before_payments = None
             self.title_given_by_payment = self.instructor_category != InstructorCategory.NONE

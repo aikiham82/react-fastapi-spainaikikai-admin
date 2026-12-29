@@ -1,5 +1,6 @@
 """The member status board shows, per member, the licence of the year paid next to what is in force."""
 
+import sys
 from dataclasses import replace
 from datetime import datetime
 from types import SimpleNamespace
@@ -11,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from src.domain.entities.club import Club
 from src.domain.entities.insurance import Insurance, InsuranceStatus, InsuranceType, insurance_season_year
-from src.domain.entities.license import InstructorCategory, License, TechnicalGrade
+from src.domain.entities.license import InstructorCategory, License, LicenseStatus, TechnicalGrade
 from src.domain.entities.member import Member, MemberStatus
 from src.domain.entities.member_payment import MemberPayment, MemberPaymentStatus, MemberPaymentType
 from src.infrastructure.web.dependencies import (
@@ -188,6 +189,16 @@ def test_with_a_licence_and_a_title_the_licence_line_is_the_one_unticked():
 ])
 def test_each_row_names_the_licence_a_tick_would_pay(board, member_id, item):
     assert board[member_id]["licence_item"] == item
+
+
+def test_a_tick_pays_no_title_for_a_member_whose_only_title_was_annulled(monkeypatch):
+    annulled = replace(licence("unlicensed", "Fukushidoin", InstructorCategory.FUKUSHIDOIN), status=LicenseStatus.REVOKED)
+    monkeypatch.setattr(sys.modules[__name__], "LICENCES", [*LICENCES, annulled])
+
+    rows = build_client(super_admin()).get("/api/v1/members/status-board", params={"payment_year": YEAR}).json()
+
+    row = next(r for r in rows if r["member_id"] == "unlicensed")
+    assert (row["licence_item"], row["license_summary"]) == (None, None)
 
 
 def accident(insurance_id: str, end_date, annulled: bool = False, status=InsuranceStatus.ACTIVE) -> Insurance:

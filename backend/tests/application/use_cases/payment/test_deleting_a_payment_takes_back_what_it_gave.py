@@ -1,6 +1,7 @@
 """Deleting a paid title or insurance takes back the title and the insurance that payment granted."""
 
 import asyncio
+import random
 from dataclasses import replace
 from datetime import datetime
 from unittest.mock import AsyncMock
@@ -87,7 +88,12 @@ class Store:
         repository.find_by_member_id.side_effect = lambda _: [replace(entity) for entity in stored.values()]
         repository.update.side_effect = lambda entity: stored.__setitem__(entity.id, entity) or entity
         repository.create.side_effect = lambda entity: stored.__setitem__("lic-title", replace(entity, id="lic-title"))
-        repository.find_active_by_member_year.return_value = None
+        repository.find_active_by_member_year.side_effect = lambda member_id, payment_year, **kind: next((
+            entity for entity in stored.values()
+            if entity.status == LicenseStatus.ACTIVE and entity.issue_date >= datetime(payment_year, 1, 1)
+            and entity.expiration_date <= end_of(payment_year)
+            and (entity.technical_grade.value, entity.instructor_category.value) == tuple(kind.values())
+        ), None)
         repository.count_by_license_number_prefix.return_value = 0
         return repository
 
@@ -103,7 +109,7 @@ class Store:
 
     async def move_line(self, line_id, year):
         self.member_payments.exists_for_member_year_type.return_value = False
-        self.member_payments.update.side_effect = lambda mp: mp
+        self.member_payments.update.side_effect = lambda mp: self.lines.__setitem__(mp.id, mp) or mp
         await UpdateMemberPaymentUseCase(
             self.member_payments, self.payments, self.licence_repository, self.insurance_repository
         ).execute(line_id, payment_year=year)
@@ -693,10 +699,50 @@ async def test_moving_a_line_keeps_the_day_a_renewed_licence_was_issued():
     assert (store.title.issue_date, store.title.expiration_date) == (datetime(2020, 1, 1), end_of(2027))
 
 
-async def test_moving_a_line_that_is_not_completed_gives_no_year():
-    pending = replace(line("mp-1", year=2026), status=MemberPaymentStatus.PENDING)
-    store = Store([pending], [title(year=2026)])
+async def test_a_line_set_as_pending_moved_and_deleted_leaves_no_unpaid_title():
+    store = Store([], [title(payment_id=None, renewed=False, year=2025)])
+    await store.pay(line("mp-1", year=2027))
+    store.lines["mp-1"] = replace(store.lines["mp-1"], status=MemberPaymentStatus.PENDING)
 
-    await store.move_line("mp-1", 2027)
+    await store.move_line("mp-1", 2026)
+    await store.delete_line()
 
-    assert store.title.expiration_date == end_of(2026)
+    assert store.title.expiration_date == end_of(2025)
+
+
+YEARS = range(2024, 2028)
+
+
+@pytest.mark.parametrize("had", [None, 2024, 2025, 2026])
+@pytest.mark.parametrize("payment_type", [MemberPaymentType.TITULO_SHIDOIN, DAN])
+async def test_any_order_of_paying_moving_and_deleting_leaves_exactly_what_is_paid(had, payment_type):
+    """100 random histories for each start: after every step the licence lasts what it had or what is still paid."""
+    pays_title = payment_type != DAN
+    category = InstructorCategory.SHIDOIN if pays_title else InstructorCategory.NONE
+    for seed in range(100):
+        chance = random.Random(seed)
+        store = Store([], [title(payment_id=None, renewed=False, year=had, category=category)] if had else [])
+        history = []
+        for step in range(8):
+            free = [year for year in YEARS if year not in {paid.payment_year for paid in store.lines.values()}]
+            action = chance.choice(["pay", "move", "delete"] if pays_title else ["pay", "move"])
+            if action == "pay" and free:
+                year = chance.choice(free)
+                history.append(f"pay {year}")
+                await store.pay(line(f"mp-{step}", payment_type, year=year, payment_id=f"p-{step}"))
+            elif store.lines and action != "pay":
+                moved = chance.choice(sorted(store.lines))
+                year = chance.choice(free) if action == "move" and free else None
+                history.append(f"{action} {store.lines[moved].payment_year} {year or ''}")
+                if action == "delete":
+                    await store.delete_line(moved)
+                elif year:
+                    await store.move_line(moved, year)
+            paid = [stored.payment_year for stored in store.lines.values()]
+            if not store.licences:
+                continue
+            if paid or had:
+                assert store.title.expiration_date == end_of(max([*paid, *([had] if had else [])])), history
+                assert store.title.status != LicenseStatus.REVOKED, history
+            else:
+                assert store.title.status == LicenseStatus.REVOKED, history

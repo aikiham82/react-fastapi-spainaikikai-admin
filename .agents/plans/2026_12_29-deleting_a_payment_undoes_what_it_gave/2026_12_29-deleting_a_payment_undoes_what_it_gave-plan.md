@@ -111,6 +111,8 @@ Security QA answered NO SHIP: the date was adjusted step by step, so some orders
 - A member whose only licence is an annulled title pays like one without licence, so a mistaken title can be corrected.
 - A club cannot delete a whole transaction once one of its members is in another club, as already happened with a single line.
 - Changes to payment lines run one at a time.
+- The rule is checked with random histories of paying, moving and deleting (100 for each starting point): the hand-picked cases had missed moving a line that was not the last one paid.
+- The status board and the payment screen offer nothing pre-ticked from an annulled title or an annulled insurance.
 - Screens: air beside "Renovar", and every place that deletes a kyu or dan payment says the licence stays in force.
 
 Both holes closed with [Codely](https://codely.com) AI tooling. 🔐 < ↩️ < 🧾

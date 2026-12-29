@@ -17,10 +17,10 @@ from src.application.ports.payment_repository import PaymentRepositoryPort
 from src.application.ports.license_repository import LicenseRepositoryPort
 from src.application.ports.insurance_repository import InsuranceRepositoryPort
 from src.application.use_cases.insurance.generate_insurance_from_payment_use_case import PAYMENT_TYPE_TO_INSURANCE_TYPE
+from src.application.use_cases.payment.one_change_at_a_time import one_change_at_a_time
 from src.application.use_cases.payment.take_back_what_it_gave import (
     follow_the_payments,
     lines_that_pay,
-    one_change_at_a_time,
 )
 from src.domain.entities.insurance import insurance_season
 
@@ -51,6 +51,18 @@ class UpdateMemberPaymentUseCase:
         amount: Optional[float] = None,
         status: Optional[str] = None,
         payment_year: Optional[int] = None,
+    ) -> MemberPayment:
+        async with one_change_at_a_time:
+            return await self._update(member_payment_id, payment_type, concept, amount, status, payment_year)
+
+    async def _update(
+        self,
+        member_payment_id: str,
+        payment_type: Optional[str],
+        concept: Optional[str],
+        amount: Optional[float],
+        status: Optional[str],
+        payment_year: Optional[int],
     ) -> MemberPayment:
         mp = await self.member_payment_repository.find_by_id(member_payment_id)
         if not mp:
@@ -89,13 +101,12 @@ class UpdateMemberPaymentUseCase:
         await self._ensure_parent_covers_refund(mp)
 
         mp.updated_at = datetime.utcnow()
-        async with one_change_at_a_time:
-            updated_mp = await self.member_payment_repository.update(mp)
+        updated_mp = await self.member_payment_repository.update(mp)
 
-            # Recompute parent Payment.amount = sum of COMPLETED lines
-            await self._recompute_parent_amount(updated_mp.payment_id)
-            if moved_year:
-                await self._move_what_it_generated(updated_mp, previous_year)
+        # Recompute parent Payment.amount = sum of COMPLETED lines
+        await self._recompute_parent_amount(updated_mp.payment_id)
+        if moved_year:
+            await self._move_what_it_generated(updated_mp, previous_year)
 
         return updated_mp
 
@@ -104,7 +115,7 @@ class UpdateMemberPaymentUseCase:
         insurance_types = {
             PAYMENT_TYPE_TO_INSURANCE_TYPE[t] for t in mp.covered_types if t in PAYMENT_TYPE_TO_INSURANCE_TYPE
         }
-        if mp.is_license_payment and mp.is_completed:
+        if mp.is_license_payment:
             await self._move_its_licence(mp, previous_year)
         if insurance_types:
             insurances = await self.insurance_repository.find_by_member_id(mp.member_id)
@@ -131,7 +142,7 @@ class UpdateMemberPaymentUseCase:
         for held in licences:
             paying = lines_that_pay([mp, *others], held, licences)
             if (
-                mp not in paying or held.last_payment_id != mp.payment_id
+                mp not in paying or held.last_payment_id not in {line.payment_id for line in paying}
                 or (held.license_type, held.instructor_category, mp.payment_year) in covered
             ):
                 continue
