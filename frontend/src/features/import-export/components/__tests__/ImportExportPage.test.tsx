@@ -1,10 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { screen } from '@testing-library/react'
 import { renderWithQuery, userEvent } from '@/test-utils'
 import { ImportExportPage } from '../ImportExportPage'
 
-const { exportMutate, isSuperAdmin } = vi.hoisted(() => ({
+const { exportMutate, exportPaymentsMutate, isSuperAdmin } = vi.hoisted(() => ({
   exportMutate: vi.fn(),
+  exportPaymentsMutate: vi.fn(),
   isSuperAdmin: { value: false },
 }))
 
@@ -18,7 +19,7 @@ vi.mock('../../hooks/mutations/useImportExportMutations', () => ({
   useExportMembersMutation: () => mutation(exportMutate),
   useExportLicensesMutation: () => mutation(),
   useExportInsurancesMutation: () => mutation(),
-  useExportPaymentsMutation: () => mutation(),
+  useExportPaymentsMutation: () => mutation(exportPaymentsMutate),
 }))
 
 vi.mock('@/features/members/hooks/useMemberContext', () => ({
@@ -28,6 +29,20 @@ vi.mock('@/features/members/hooks/useMemberContext', () => ({
 vi.mock('@/core/hooks/usePermissions', () => ({
   usePermissions: () => ({ isAssociationAdmin: () => isSuperAdmin.value }),
 }))
+
+const choose = async (label: string, option: string) => {
+  await userEvent.click(screen.getByRole('combobox', { name: label }))
+  await userEvent.click(screen.getByRole('option', { name: option }))
+}
+
+const optionsOf = async (label: string) => {
+  await userEvent.click(screen.getByRole('combobox', { name: label }))
+  const labels = screen.getAllByRole('option').map((option) => option.textContent)
+  await userEvent.keyboard('{Escape}')
+  return labels
+}
+
+const downloadExcel = () => userEvent.click(screen.getByRole('button', { name: 'Descargar Excel' }))
 
 describe('ImportExportPage', () => {
   beforeEach(() => {
@@ -78,5 +93,37 @@ describe('ImportExportPage', () => {
     expect(screen.queryByText('Elige un archivo primero')).not.toBeInTheDocument()
     expect(screen.getByText('socios.xlsx')).toBeInTheDocument()
     expect(screen.getByText('12 KB')).toBeInTheDocument()
+  })
+
+  describe('choosing the year of a download', () => {
+    const today = (day: Date) => vi.useFakeTimers({ toFake: ['Date'], now: day })
+
+    beforeEach(() => {
+      today(new Date(2026, 11, 29))
+      isSuperAdmin.value = true
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('offers the payment year outside Opciones and starts at the current one', async () => {
+      renderWithQuery(<ImportExportPage />)
+      await choose('¿Qué quieres descargar?', 'Pagos')
+
+      const yearSelect = screen.getByRole('combobox', { name: 'Año' })
+      expect(yearSelect.closest('details')).toBeNull()
+      expect(yearSelect).toHaveTextContent('2026')
+      expect(await optionsOf('Año')).toEqual(['Todos', '2026', '2025', '2024', '2023', '2022'])
+    })
+
+    it('downloads the payments of the chosen year, or every one', async () => {
+      renderWithQuery(<ImportExportPage />)
+      await choose('¿Qué quieres descargar?', 'Pagos')
+      await choose('Año', '2025')
+      await downloadExcel()
+      expect(exportPaymentsMutate).toHaveBeenLastCalledWith({ year: 2025, columns: undefined })
+
+      await choose('Año', 'Todos')
+      await downloadExcel()
+      expect(exportPaymentsMutate).toHaveBeenLastCalledWith({ year: undefined, columns: undefined })
+    })
   })
 })

@@ -58,6 +58,6 @@ export interface ImportPaymentsRequest {
 }
 
 export interface ExportPaymentsFilters {
-  payment_year: number;
+  year?: number;
   columns?: string;
 }

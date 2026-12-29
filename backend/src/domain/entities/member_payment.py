@@ -63,6 +63,7 @@ PAYMENT_TYPE_LABELS = {
     "examen_dan_6": "Examen 6.º Dan",
 }
 
+IMPORTED_PAYMENT_PREFIX = "import_"
 INSURANCE_PAYMENT_TYPES = frozenset({MemberPaymentType.SEGURO_ACCIDENTES, MemberPaymentType.SEGURO_RC})
 TITLE_PAYMENT_TYPES = frozenset({MemberPaymentType.TITULO_FUKUSHIDOIN, MemberPaymentType.TITULO_SHIDOIN})
 EXAM_ORDER = (
@@ -128,6 +129,11 @@ class MemberPayment:
             raise ValueError("Only completed payments can be refunded")
         self.status = MemberPaymentStatus.REFUNDED
         self.updated_at = datetime.now()
+
+    @property
+    def is_imported(self) -> bool:
+        """Uploaded from the panel's Excel import, which leaves no transaction behind."""
+        return self.payment_id.startswith(IMPORTED_PAYMENT_PREFIX)
 
     @property
     def is_completed(self) -> bool:

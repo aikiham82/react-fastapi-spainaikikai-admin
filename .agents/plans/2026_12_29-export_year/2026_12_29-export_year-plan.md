@@ -9,7 +9,12 @@ created_by:
     name: "Claude Opus"
     version: "5.6"
 
-implemented_by: []
+implemented_by:
+  - tool: "Claude Code"
+    model:
+      name: "Claude Opus"
+      version: "5.6"
+last_implementation_at: "2026-12-29T12:30:00Z"
 has_completed_all_phases: false
 ---
 
@@ -81,12 +86,12 @@ No change to collections and no migration.
 
 ## Phase 1: payments
 
-- [ ] `backend/tests/api/test_payments_export_year.py`, one case per payment row of the matrix, plus: charged on 31 December at 23:30 UTC, no year returns every line, a year out of range is refused, a club admin gets 403
-- [ ] `find_by_member_ids` in the port and the adapter, `LinePayment.imported`, `GetPaymentsForExportUseCase`, router
-- [ ] The selector leaves "Opciones", offers "Todos" and sends `year`; the file name says the year or "todos"; "Descargar plantilla" sends the current year
-- [ ] `ImportExportPage.test.tsx`: the selector is in sight, sends the year chosen, "Todos" sends none
-- [ ] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
+- [x] `backend/tests/api/test_payments_export_year.py`, one case per payment row of the matrix, plus: charged on 31 December at 23:30 UTC, no year returns every line, a year out of range is refused, a club admin gets 403
+- [x] `find_by_member_ids` in the port and the adapter, `LinePayment.imported`, `GetPaymentsForExportUseCase`, router
+- [x] The selector leaves "Opciones", offers "Todos" and sends `year`; the file name says the year or "todos"; "Descargar plantilla" sends the current year
+- [x] `ImportExportPage.test.tsx`: the selector is in sight, sends the year chosen, "Todos" sends none
+- [x] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
 
 ## Phase 2: insurances
 

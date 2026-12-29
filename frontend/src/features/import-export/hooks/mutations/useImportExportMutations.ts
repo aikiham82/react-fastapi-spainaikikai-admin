@@ -170,7 +170,7 @@ export const useExportPaymentsMutation = () => {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `pagos_export_${variables.payment_year}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.download = `pagos_export_${variables.year ?? 'todos'}_${new Date().toISOString().split('T')[0]}.xlsx`;
       link.click();
       window.URL.revokeObjectURL(url);
       toast.success('Pagos exportados exitosamente');

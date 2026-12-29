@@ -5,6 +5,8 @@ from enum import Enum
 
 from src.domain.exceptions.payment import InvalidPaymentDataError, InvalidRefundAmountError
 
+EXCEL_IMPORT_PREFIX = "EXCEL_IMPORT_"
+
 
 class PaymentStatus(str, Enum):
     """Payment status enumeration."""
@@ -151,6 +153,11 @@ class Payment:
         self.status = PaymentStatus.REFUNDED
         self.refund_amount = refund_amount if refund_amount is not None else self.amount
         self.refund_date = datetime.utcnow()
+
+    @property
+    def is_excel_import(self) -> bool:
+        """Placeholder the Excel sync wrote: its payment_date is the day of the import, not of the charge."""
+        return (self.transaction_id or "").startswith(EXCEL_IMPORT_PREFIX)
 
     @property
     def is_received_by_card(self) -> bool:

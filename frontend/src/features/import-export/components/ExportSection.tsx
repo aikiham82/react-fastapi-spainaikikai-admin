@@ -18,6 +18,7 @@ import {
 } from '../data/importExportConfig';
 import { ColumnSelector } from './ColumnSelector';
 import { KindSelect } from './KindSelect';
+import { ALL_YEARS, YearSelect } from './YearSelect';
 
 interface ExportSectionProps {
   kinds: ImportExportKind[];
@@ -25,6 +26,8 @@ interface ExportSectionProps {
 
 const omitPaging = <T extends object>(filters: T): Record<string, unknown> =>
   Object.fromEntries(Object.entries(filters).filter(([key]) => key !== 'limit' && key !== 'offset'));
+
+const lastFive = (latest: number) => Array.from({ length: 5 }, (_, i) => latest - i);
 
 const allColumnKeys = (kind: ImportExportKind) => KIND_CONFIG[kind].columns.map((c) => c.key);
 
@@ -37,7 +40,7 @@ export function ExportSection({ kinds }: ExportSectionProps) {
   const { filters: memberFilters } = useMemberContext();
 
   const currentYear = new Date().getFullYear();
-  const paymentYears = Array.from({ length: 5 }, (_, i) => currentYear - i);
+  const years = lastFive(currentYear).map((year) => ({ value: year, label: String(year) }));
 
   const [columnsByKind, setColumnsByKind] = useState<Record<ImportExportKind, string[]>>({
     members: allColumnKeys('members'),
@@ -46,7 +49,7 @@ export function ExportSection({ kinds }: ExportSectionProps) {
     payments: allColumnKeys('payments'),
   });
   const [filtersByKind, setFiltersByKind] = useState<Record<string, Record<string, string>>>({});
-  const [paymentYear, setPaymentYear] = useState<number>(currentYear);
+  const [year, setYear] = useState(String(currentYear));
 
   const columns = columnsByKind[kind];
   const config = KIND_CONFIG[kind];
@@ -63,6 +66,8 @@ export function ExportSection({ kinds }: ExportSectionProps) {
 
   const columnsParam = columns.length < config.columns.length ? columns.join(',') : undefined;
 
+  const yearParam = year === ALL_YEARS ? undefined : Number(year);
+
   const download = () => {
     const cleanFilters = Object.fromEntries(Object.entries(kindFilters).filter(([, value]) => value));
     if (kind === 'members') {
@@ -72,7 +77,7 @@ export function ExportSection({ kinds }: ExportSectionProps) {
     } else if (kind === 'insurances') {
       exportInsurances.mutate({ ...cleanFilters, columns: columnsParam });
     } else {
-      exportPayments.mutate({ payment_year: paymentYear, columns: columnsParam });
+      exportPayments.mutate({ year: yearParam, columns: columnsParam });
     }
   };
 
@@ -95,6 +100,10 @@ export function ExportSection({ kinds }: ExportSectionProps) {
       </div>
 
       <KindSelect id="export-kind" label="¿Qué quieres descargar?" kinds={kinds} value={kind} onChange={setKind} />
+
+      {kind === 'payments' && (
+        <YearSelect id="export-year" label="Año" allLabel="Todos" years={years} value={year} onChange={setYear} />
+      )}
 
       {kind === 'members' && hasMemberFilters && (
         <p className="text-sm text-muted-foreground">Se descargan solo los miembros que has filtrado en la lista.</p>
@@ -126,23 +135,6 @@ export function ExportSection({ kinds }: ExportSectionProps) {
                   </Select>
                 </div>
               ))}
-            </div>
-          )}
-          {kind === 'payments' && (
-            <div className="space-y-2 sm:max-w-xs">
-              <Label htmlFor="export-payments-year">Año</Label>
-              <Select value={String(paymentYear)} onValueChange={(value) => setPaymentYear(Number(value))}>
-                <SelectTrigger id="export-payments-year" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {paymentYears.map((year) => (
-                    <SelectItem key={year} value={String(year)}>
-                      {year}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </div>
           )}
           <ColumnSelector columns={config.columns} selectedKeys={columns} onChange={setColumns} />

@@ -170,6 +170,11 @@ class MongoDBMemberPaymentRepository(MemberPaymentRepositoryPort):
         documents = await cursor.to_list(length=limit if limit > 0 else None)
         return [self._to_domain(doc) for doc in documents]
 
+    async def find_by_member_ids(self, member_ids: List[str]) -> List[MemberPayment]:
+        """Find all member payments for a list of members, whatever their year."""
+        documents = await self.collection.find({"member_id": {"$in": member_ids}}).to_list(length=None)
+        return [self._to_domain(doc) for doc in documents]
+
     async def find_by_payment_id(self, payment_id: str) -> List[MemberPayment]:
         """Find all member payments linked to a parent payment."""
         cursor = self.collection.find({"payment_id": payment_id})

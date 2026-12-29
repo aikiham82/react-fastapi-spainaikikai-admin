@@ -58,6 +58,11 @@ class MemberPaymentRepositoryPort(ABC):
         pass
 
     @abstractmethod
+    async def find_by_member_ids(self, member_ids: List[str]) -> List[MemberPayment]:
+        """Find all member payments for a list of members, whatever their year."""
+        pass
+
+    @abstractmethod
     async def find_by_payment_id(self, payment_id: str) -> List[MemberPayment]:
         """Find all member payments linked to a parent payment."""
         pass

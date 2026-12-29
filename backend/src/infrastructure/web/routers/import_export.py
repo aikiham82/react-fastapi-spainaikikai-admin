@@ -34,6 +34,7 @@ from src.infrastructure.web.dependencies import (
     get_license_repository,
     get_insurance_repository,
     get_member_payment_repository,
+    get_payments_for_export_use_case,
     get_club_repository
 )
 from src.infrastructure.web.dependencies import get_auth_context
@@ -42,6 +43,7 @@ from src.infrastructure.web.routers.members import member_status_rows
 from src.domain.entities.license import LicenseStatus, TechnicalGrade, InstructorCategory, AgeCategory
 from src.domain.entities.insurance import Insurance, InsuranceType, InsuranceStatus
 from src.domain.entities.member_payment import (
+    IMPORTED_PAYMENT_PREFIX,
     PAYMENT_TYPE_LABELS,
     MemberPayment,
     MemberPaymentStatus,
@@ -941,11 +943,9 @@ PAYMENT_TYPE_FROM_LABEL.update({k: k for k in PAYMENT_TYPE_LABELS})
 
 @router.get("/payments/export")
 async def export_payments(
-    payment_year: int = Query(..., description="Year to export payments for"),
+    year: Optional[int] = Query(None, ge=1900, le=2100, description="Calendar year the payments were charged in"),
     columns: Optional[str] = Query(None, description="Comma-separated column keys to include"),
-    member_payment_repo=Depends(get_member_payment_repository),
-    member_repo=Depends(get_member_repository),
-    club_repo=Depends(get_club_repository),
+    use_case=Depends(get_payments_for_export_use_case),
     ctx: AuthContext = Depends(get_auth_context)
 ):
     """Export payments to Excel. Super admin only."""
@@ -955,41 +955,23 @@ async def export_payments(
             detail="Solo los super administradores pueden exportar pagos"
         )
 
-    clubs = await club_repo.find_all()
+    def _make_payment_row(line):
+        payment, member = line.payment, line.member
+        dni = member.dni or ''
+        return type('Row', (), {
+            'club': line.club.name,
+            'first_name': member.first_name,
+            'last_name_1': _split_last_name(member.last_name)[0],
+            'last_name_2': _split_last_name(member.last_name)[1],
+            'dni': '' if dni == 'null' else dni,
+            'payment_type': PAYMENT_TYPE_LABELS.get(payment.payment_type.value, payment.payment_type.value),
+            'concept': payment.concept,
+            'amount': payment.amount,
+            'status': payment.status.value,
+            'payment_year': payment.payment_year,
+        })()
 
-    # Collect all payment rows with denormalized data
-    all_rows = []
-    for club in clubs:
-        if not club.id or not club.is_active:
-            continue
-
-        members = await member_repo.find_by_club_id(club.id)
-        member_map = {m.id: m for m in members if m.id}
-        member_ids = list(member_map.keys())
-
-        if not member_ids:
-            continue
-
-        payments = await member_payment_repo.find_by_member_ids_year(
-            member_ids=member_ids,
-            payment_year=payment_year
-        )
-
-        for payment in payments:
-            member = member_map.get(payment.member_id)
-            dni = (member.dni or '') if member else ''
-            all_rows.append(type('Row', (), {
-                'club': club.name,
-                'first_name': member.first_name if member else '',
-                'last_name_1': _split_last_name(member.last_name if member else '')[0],
-                'last_name_2': _split_last_name(member.last_name if member else '')[1],
-                'dni': '' if dni == 'null' else dni,
-                'payment_type': PAYMENT_TYPE_LABELS.get(payment.payment_type.value, payment.payment_type.value),
-                'concept': payment.concept,
-                'amount': payment.amount,
-                'status': payment.status.value,
-                'payment_year': payment.payment_year,
-            })())
+    rows = [_make_payment_row(line) for line in await use_case.execute(year)]
 
     registry = [
         ("club", "Club", lambda r: r.club),
@@ -1004,8 +986,8 @@ async def export_payments(
         ("payment_year", "Año", lambda r: r.payment_year),
     ]
 
-    output = _build_excel("Pagos", registry, all_rows, columns)
-    filename = f"pagos_export_{payment_year}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    output = _build_excel("Pagos", registry, rows, columns)
+    filename = f"pagos_export_{year or 'todos'}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
 
     return StreamingResponse(
         output,
@@ -1127,7 +1109,7 @@ async def import_payments(
                 concepto = f"{PAYMENT_TYPE_LABELS.get(payment_type.value, payment_type.value)} {payment_year}"
 
             new_payment = MemberPayment(
-                payment_id=f"import_{datetime.now().strftime('%Y%m%d%H%M%S')}_{idx}",
+                payment_id=f"{IMPORTED_PAYMENT_PREFIX}{datetime.now().strftime('%Y%m%d%H%M%S')}_{idx}",
                 member_id=member.id,
                 payment_year=payment_year,
                 payment_type=payment_type,
