@@ -75,6 +75,7 @@ const PAYMENT_COLUMNS: ColumnOption[] = [
   { key: 'concept', label: 'Concepto' },
   { key: 'amount', label: 'Monto' },
   { key: 'status', label: 'Estado' },
+  { key: 'paid_at', label: 'Fecha de pago' },
   { key: 'payment_year', label: 'Año' },
 ];
 

@@ -16,8 +16,8 @@ implemented_by:
       name: "Claude Opus"
       version: "5.6"
       reasoning_effort: "low"
-last_implementation_at: "2026-12-29T12:30:00Z"
-has_completed_all_phases: false
+last_implementation_at: "2026-12-29T13:00:00Z"
+has_completed_all_phases: true
 ---
 
 # The insurance and payment exports show when, newest first
@@ -82,25 +82,27 @@ Code:
 
 Tests first, in `backend/tests/api/test_payments_export.py` (new) and `ImportExportPage.test.tsx`:
 
-- [ ] a completed line with a completed transaction carries its paid date
-- [ ] a refunded, pending or orphan line has an empty cell
-- [ ] rows of several clubs are sorted together by date, undated last
-- [ ] the year list offers 2027 on 2026-12-29 and not in March 2026
+- [x] a completed line with a completed transaction carries its paid date
+- [x] a refunded, pending or orphan line has an empty cell
+- [x] rows of several clubs are sorted together by date, undated last
+- [x] the year list offers 2027 on 2026-12-29 and not in March 2026
 
 Code:
 
-- [ ] `export_payments` gathers the lines of every club and calls `line_payments_for` once
-- [ ] rows are sorted by the full instant and carry the column
-- [ ] `PAYMENT_COLUMNS` gains the checkbox
-- [ ] `ExportSection` counts the years from `defaultPaymentYear`
+- [x] `export_payments` gathers the lines of every club and calls `line_payments_for` once
+- [x] rows are sorted by the full instant and carry the column
+- [x] `PAYMENT_COLUMNS` gains the checkbox
+- [x] `ExportSection` counts the years from `defaultPaymentYear`
 
-- [ ] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
+- [x] Verify typechecking, linting and tests with the project's verification commands. Fix issues if any.
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval.
 
 ## Verification
 
-- [ ] `cd backend && poetry run pytest`
-- [ ] `cd frontend && npm run lint && npm run build && npm run test`
+- [x] `cd backend && poetry run pytest`
+- [x] `cd frontend && npm run lint && npm run build && npm run test`
 - [ ] both files downloaded from the running app: the date sorts and filters
 - [ ] the insurance file imported back: the new column is ignored
 - [x] `ZoneInfo("Europe/Madrid")` resolves in `python:3.12-slim`
+
+Plan carried out with [Codely](https://codely.com)'s Turbotuga™. 📅 < 🐢 💨
