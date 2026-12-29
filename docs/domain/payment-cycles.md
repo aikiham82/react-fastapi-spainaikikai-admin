@@ -55,7 +55,7 @@ A title or an insurance lasts while a completed line pays for it. Deleting that 
 
 It is taken back **before** the line is deleted: a failure half way leaves a payment to delete again, never a title nobody paid for.
 
-A kyu or dan licence is the exception: it stays in force until its date and shows as unpaid, agreed with the secretary on 2026-11-24. Refunding a payment or marking a line as pending takes nothing back yet. A title removed by paying a grade does not return when that grade payment is deleted: only the federation gives it back.
+A kyu or dan licence is the exception: it stays in force until its date and shows as unpaid, agreed with the secretary on 2026-11-24. Refunding a payment, marking a line as pending or changing its type takes nothing back yet. A title removed by paying a grade does not return when that grade payment is deleted: only the federation gives it back.
 
 ### A kyu member passes to dan by paying Licencia Dan
 

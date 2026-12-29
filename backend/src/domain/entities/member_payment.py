@@ -5,6 +5,8 @@ from datetime import datetime
 from typing import Optional
 from enum import Enum
 
+from src.domain.entities.insurance import insurance_season_year
+
 
 class MemberPaymentStatus(str, Enum):
     """Member payment status enumeration."""
@@ -144,6 +146,11 @@ class MemberPayment:
     @property
     def covers_insurance(self) -> bool:
         return bool(self.covered_types & INSURANCE_PAYMENT_TYPES)
+
+    @property
+    def season_covered(self) -> int:
+        """Season its insurance covers: the line's year, or for the RC of a title the one in force the day it was paid."""
+        return self.payment_year if self.is_insurance_payment else insurance_season_year(self.created_at)
 
     @property
     def is_license_payment(self) -> bool:

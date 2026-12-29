@@ -7,7 +7,7 @@ from src.application.ports.insurance_repository import InsuranceRepositoryPort
 from src.application.ports.license_repository import LicenseRepositoryPort
 from src.application.ports.member_payment_repository import MemberPaymentRepositoryPort
 from src.application.use_cases.insurance.generate_insurance_from_payment_use_case import PAYMENT_TYPE_TO_INSURANCE_TYPE
-from src.domain.entities.insurance import Insurance, InsuranceStatus, insurance_season_year
+from src.domain.entities.insurance import Insurance, InsuranceStatus
 from src.domain.entities.license import InstructorCategory, LicenseStatus
 from src.domain.entities.member_payment import TITLE_PAYMENT_TYPES, MemberPayment
 
@@ -19,14 +19,13 @@ async def take_back_what_it_gave(
     insurances: InsuranceRepositoryPort,
 ) -> None:
     """A title or insurance lasts while a completed line pays for it; a kyu or dan licence keeps its date."""
-    pays_title = line.payment_type in TITLE_PAYMENT_TYPES
-    if not pays_title and not line.covers_insurance:
+    if not line.covers_insurance:
         return
     others = [
         other for other in await member_payments.find_by_member_id(line.member_id)
         if other.id != line.id and other.is_completed
     ]
-    if pays_title:
+    if line.payment_type in TITLE_PAYMENT_TYPES:
         await _take_back_title(line, others, licences)
     await _take_back_insurances(line, others, insurances)
 
@@ -46,15 +45,14 @@ async def _take_back_title(line: MemberPayment, others: List[MemberPayment], lic
             continue
         licence = replace(held)
         from_this_payment = held.last_payment_id == line.payment_id
-        if still_paid:
-            if not from_this_payment:
-                continue
+        if from_this_payment and still_paid:
             licence.last_payment_id = latest.payment_id
-        elif not held.is_renewed:
-            if not from_this_payment:
-                continue
+        elif from_this_payment and not held.is_renewed:
             licence.give_up_title()
-        elif held.expiration_date and held.expiration_date.year == line.payment_year:
+        elif (
+            not still_paid and held.is_renewed
+            and held.expiration_date and held.expiration_date.year == line.payment_year
+        ):
             licence.end_the_year_before()
             licence.last_payment_id = latest.payment_id if latest else None
         else:
@@ -86,7 +84,6 @@ def _pays_for(line: MemberPayment, insurance: Insurance) -> bool:
 
 
 def _covers_its_season(line: MemberPayment, insurance: Insurance) -> bool:
-    if line.payment_id == insurance.payment_id:
-        return True
-    season = line.payment_year if line.is_insurance_payment else insurance_season_year(line.created_at)
-    return insurance.end_date is not None and insurance.end_date.year == season
+    return line.payment_id == insurance.payment_id or (
+        insurance.end_date is not None and insurance.end_date.year == line.season_covered
+    )

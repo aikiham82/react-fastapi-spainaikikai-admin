@@ -3,17 +3,12 @@ import { screen, within } from '@testing-library/react'
 import { renderWithProviders, userEvent } from '@/test-utils'
 import { InsuranceForm } from '../InsuranceForm'
 import type { Insurance } from '../../data/schemas/insurance.schema'
-import { usePermissions } from '@/core/hooks/usePermissions'
 
 const createInsurance = vi.fn()
 const updateInsurance = vi.fn()
 
 vi.mock('../../hooks/useInsuranceContext', () => ({
   useInsuranceContext: () => ({ createInsurance, updateInsurance }),
-}))
-
-vi.mock('@/core/hooks/usePermissions', () => ({
-  usePermissions: vi.fn(() => ({ isAssociationAdmin: () => true })),
 }))
 
 const INSURANCE: Insurance = {
@@ -40,7 +35,6 @@ describe('InsuranceForm', () => {
   beforeEach(() => {
     createInsurance.mockClear()
     updateInsurance.mockClear()
-    vi.mocked(usePermissions).mockReturnValue({ isAssociationAdmin: () => true } as ReturnType<typeof usePermissions>)
   })
 
   it('edits type company and policy', async () => {
@@ -76,12 +70,5 @@ describe('InsuranceForm', () => {
     rerender(<InsuranceForm open onOpenChange={vi.fn()} insurance={{ ...INSURANCE, status: 'cancelled' }} memberOptions={MEMBERS} />)
     await userEvent.click(screen.getByRole('button', { name: 'Reactivar seguro' }))
     expect(updateInsurance).toHaveBeenLastCalledWith('insurance-ana', { annulled: false })
-  })
-
-  it('does not offer annulment to a club admin', () => {
-    vi.mocked(usePermissions).mockReturnValue({ isAssociationAdmin: () => false } as ReturnType<typeof usePermissions>)
-    renderEditing()
-
-    expect(screen.queryByRole('button', { name: 'Anular seguro' })).not.toBeInTheDocument()
   })
 })

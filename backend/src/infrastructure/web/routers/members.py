@@ -279,9 +279,10 @@ async def member_status_rows(
     insurances = await insurance_repo.find_by_member_ids(member_ids)
     clubs = {c.id: c.name for c in await club_repo.find_by_ids(list({m.club_id for m in members if m.club_id}))}
     season_year = insurance_season_year(today)
+    annulled_with_payment = any(i.status == InsuranceStatus.CANCELLED and i.payment_id for i in insurances)
     lines_by_year = {
         year: await member_payment_repo.find_by_member_ids_year(member_ids, year, status=MemberPaymentStatus.COMPLETED)
-        for year in {payment_year, season_year, season_year - 1}
+        for year in {payment_year, season_year, season_year - 1 if annulled_with_payment else season_year}
     }
     lines = lines_by_year[payment_year]
     season_paid_by_member = defaultdict(set)
