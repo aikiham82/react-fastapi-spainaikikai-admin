@@ -964,11 +964,7 @@ async def export_payments(
     year = year or payment_year
     lines = await use_case.execute(year)
 
-    def paid_at(line):
-        paid = line.line_payment.paid
-        return paid.payment_date if paid else None
-
-    newest_first = sorted(lines, key=lambda r: paid_at(r) or datetime.min, reverse=True)
+    newest_first = sorted(lines, key=lambda r: r.line_payment.paid_at or datetime.min, reverse=True)
 
     registry = [
         ("club", "Club", lambda r: r.club.name),
@@ -980,7 +976,7 @@ async def export_payments(
         ("concept", "Concepto", lambda r: r.payment.concept),
         ("amount", "Monto", lambda r: r.payment.amount),
         ("status", "Estado", lambda r: r.payment.status.value),
-        ("paid_at", "Fecha Pago", lambda r: date_in_spain(paid_at(r)) if paid_at(r) else None),
+        ("paid_at", "Fecha Pago", lambda r: date_in_spain(r.line_payment.paid_at) if r.line_payment.paid_at else None),
         ("payment_year", "Año", lambda r: r.payment.payment_year),
     ]
 

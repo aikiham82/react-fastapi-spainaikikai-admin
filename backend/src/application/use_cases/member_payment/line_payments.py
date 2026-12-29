@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Dict, Iterable, List, Optional
 
 from src.application.ports.payment_repository import PaymentRepositoryPort
@@ -15,6 +16,10 @@ class LinePayment:
     paid: Optional[Payment] = None
     received_by_card: bool = False
     imported: bool = False
+
+    @property
+    def paid_at(self) -> Optional[datetime]:
+        return self.paid.charged_at if self.paid else None
 
 
 async def payments_by_id(
@@ -45,4 +50,4 @@ def charged_year(line: MemberPayment, line_payment: LinePayment) -> int:
     """Calendar year a line was charged; an import never stored the day, so it goes by the year it covers."""
     if line_payment.imported:
         return line.payment_year
-    return year_in_spain((line_payment.paid and line_payment.paid.charged_at) or line.created_at)
+    return year_in_spain(line_payment.paid_at or line.created_at)

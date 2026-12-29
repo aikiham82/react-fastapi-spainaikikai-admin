@@ -1,4 +1,4 @@
-"""Each line of a member's payment history says when and how it was paid."""
+"""Each payment line says when and how it was paid, in the member's history and in the club list."""
 
 from datetime import datetime
 from unittest.mock import AsyncMock
@@ -7,6 +7,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.app import create_app
+from src.application.use_cases.member_payment.get_club_member_payments_use_case import (
+    GetClubMemberPaymentsUseCase,
+)
 from src.application.use_cases.member_payment.get_member_payment_history_use_case import (
     GetMemberPaymentHistoryUseCase,
 )
@@ -15,6 +18,7 @@ from src.domain.entities.member_payment import MemberPayment, MemberPaymentStatu
 from src.domain.entities.payment import Payment, PaymentMethod, PaymentStatus
 from src.infrastructure.web.dependencies import (
     get_auth_context,
+    get_list_club_member_payments_use_case,
     get_member_payment_history_use_case,
     get_member_repository,
 )
@@ -45,6 +49,10 @@ TRANSACTIONS = {
         id="pay-refunded", status=PaymentStatus.REFUNDED,
         payment_date=datetime(2026, 1, 2, 12, 0), payment_method=PaymentMethod.REDSYS,
     ),
+    "pay-excel": Payment(
+        id="pay-excel", status=PaymentStatus.COMPLETED, transaction_id="EXCEL_IMPORT_2026_club-1",
+        payment_date=datetime(2026, 6, 15, 13, 21), payment_method=PaymentMethod.REDSYS,
+    ),
 }
 
 
@@ -52,15 +60,19 @@ TRANSACTIONS = {
 def client() -> TestClient:
     members = AsyncMock()
     members.find_by_id.return_value = Member(id="member-ana", first_name="Ana", last_name="Ejemplo")
+    members.find_by_club_id.return_value = [members.find_by_id.return_value]
     member_payments = AsyncMock()
-    member_payments.find_by_member_id.return_value = [
+    lines = [
         line("mp-1", "pay-redsys", 2026),
         line("mp-2", "pay-cash", 2025),
         line("mp-3", "pay-undated", 2027),
         line("mp-4", "pay-missing", 2024),
         line("mp-5", "pay-refunded", 2026),
         line("mp-6", "pay-cash", 2025, MemberPaymentStatus.PENDING),
+        line("mp-7", "pay-excel", 2026),
     ]
+    member_payments.find_by_member_id.return_value = lines
+    member_payments.find_by_member_ids_year.return_value = lines
     payments = AsyncMock()
     payments.find_by_id.side_effect = TRANSACTIONS.get
     app = create_app()
@@ -68,6 +80,9 @@ def client() -> TestClient:
         get_auth_context: lambda: super_admin(),
         get_member_repository: lambda: members,
         get_member_payment_history_use_case: lambda: GetMemberPaymentHistoryUseCase(
+            member_payments, members, payments
+        ),
+        get_list_club_member_payments_use_case: lambda: GetClubMemberPaymentsUseCase(
             member_payments, members, payments
         ),
     }
@@ -108,3 +123,13 @@ def test_a_pending_line_inside_a_card_payment_says_it_was_received_by_card(clien
 
     assert by_id["mp-1"]["received_by_card"] is True
     assert by_id["mp-2"]["received_by_card"] is False
+
+
+@pytest.mark.parametrize("path", ["member/member-ana/history", "club/club-1"])
+def test_the_day_of_the_excel_load_is_not_a_paid_date(client, path):
+    body = client.get(f"/api/v1/member-payments/{path}").json()
+    by_id = {p["id"]: p for p in (body if isinstance(body, list) else body["payments"])}
+
+    assert by_id["mp-7"]["status"] == "completed"
+    assert by_id["mp-7"]["paid_at"] is None
+    assert by_id["mp-1"]["paid_at"] == "2026-03-04T10:00:00"

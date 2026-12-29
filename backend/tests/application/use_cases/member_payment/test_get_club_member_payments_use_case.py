@@ -182,6 +182,26 @@ class TestGetClubMemberPaymentsUseCase:
 
         assert [item.payment.id for item in result] == ["paid", "unpaid"]
 
+    async def test_lines_loaded_from_the_excel_go_after_an_earlier_real_payment(
+        self, use_case, mock_member_repo, mock_member_payment_repo, mock_payment_repo
+    ):
+        mock_member_repo.find_by_club_id = AsyncMock(return_value=[_make_member("m1"), _make_member("m2")])
+        mock_member_payment_repo.find_by_member_ids_year = AsyncMock(return_value=[
+            _make_member_payment("loaded", "m1", payment_id="pay_excel"),
+            _make_member_payment("charged", "m2", payment_id="pay_feb"),
+        ])
+        mock_payment_repo.find_by_id.side_effect = {
+            "pay_excel": Payment(
+                id="pay_excel", status=PaymentStatus.COMPLETED, payment_date=datetime(2026, 6, 15),
+                transaction_id="EXCEL_IMPORT_2026_club1",
+            ),
+            "pay_feb": Payment(id="pay_feb", status=PaymentStatus.COMPLETED, payment_date=datetime(2026, 2, 9)),
+        }.get
+
+        result = await use_case.execute(club_id="club1", payment_year=2026)
+
+        assert [item.payment.id for item in result] == ["charged", "loaded"]
+
     async def test_lines_paid_together_are_ordered_by_member_name(
         self, use_case, mock_member_repo, mock_member_payment_repo, mock_payment_repo
     ):

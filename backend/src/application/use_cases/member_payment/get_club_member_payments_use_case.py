@@ -69,10 +69,5 @@ class GetClubMemberPaymentsUseCase:
             for p, line_payment in zip(payments, line_payments)
         ]
         lines.sort(key=lambda line: line.member_name)
-        lines.sort(key=_paid_on, reverse=True)
+        lines.sort(key=lambda line: line.line_payment.paid_at or datetime.min, reverse=True)
         return lines
-
-
-def _paid_on(line: MemberPaymentWithMember) -> datetime:
-    paid = line.line_payment.paid
-    return paid.payment_date if paid and paid.payment_date else datetime.min
