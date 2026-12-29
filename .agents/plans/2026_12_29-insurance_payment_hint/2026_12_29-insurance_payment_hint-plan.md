@@ -9,9 +9,13 @@ created_by:
     name: "Claude Opus"
     version: "5.6"
 
-implemented_by: []
-last_implementation_at: null
-has_completed_all_phases: false
+implemented_by:
+  - tool: "Claude Code"
+    model:
+      name: "Claude Opus"
+      version: "5.6"
+last_implementation_at: "2026-12-29T18:50:00Z"
+has_completed_all_phases: true
 ---
 
 # Tell clubs that paying creates the insurance
@@ -51,7 +55,7 @@ Test suite: `frontend/src/features/insurance/components/__tests__/InsuranceList.
 
 ## Phase 1: the hint on Seguros
 
-- [ ] Failing tests: club admin with insurances, club admin without insurances, super admin with and without insurances
-- [ ] `InsuranceList.tsx`: the hint with `TextLink`, under the toolbar and in the empty state
-- [ ] Verify typechecking, linting and tests: `npm run lint && npm run build && npm run test` in `frontend/`, `poetry run pytest` in `backend/`. Fix issues if any
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval
+- [x] Failing tests: club admin with insurances, club admin without insurances, super admin with and without insurances
+- [x] `InsuranceList.tsx`: the hint with `TextLink`, under the toolbar and in the empty state
+- [x] Verify typechecking, linting and tests: `npm run lint && npm run build && npm run test` in `frontend/`, `poetry run pytest` in `backend/`. Fix issues if any
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval
