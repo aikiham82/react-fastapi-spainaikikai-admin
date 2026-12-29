@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { IconTile } from '@/components/ui/graphic';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { defaultPaymentYear } from '@/core/utils/defaultPaymentYear';
 import { useMemberContext } from '@/features/members/hooks/useMemberContext';
 import {
   useExportMembersMutation,
@@ -36,8 +37,10 @@ export function ExportSection({ kinds }: ExportSectionProps) {
   const exportPayments = useExportPaymentsMutation();
   const { filters: memberFilters } = useMemberContext();
 
-  const currentYear = new Date().getFullYear();
-  const paymentYears = Array.from({ length: 5 }, (_, i) => currentYear - i);
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const latestYear = defaultPaymentYear(today);
+  const paymentYears = Array.from({ length: latestYear - currentYear + 5 }, (_, i) => latestYear - i);
 
   const [columnsByKind, setColumnsByKind] = useState<Record<ImportExportKind, string[]>>({
     members: allColumnKeys('members'),

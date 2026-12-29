@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { screen } from '@testing-library/react'
 import { renderWithQuery, userEvent } from '@/test-utils'
 import { ImportExportPage } from '../ImportExportPage'
@@ -78,5 +78,30 @@ describe('ImportExportPage', () => {
     expect(screen.queryByText('Elige un archivo primero')).not.toBeInTheDocument()
     expect(screen.getByText('socios.xlsx')).toBeInTheDocument()
     expect(screen.getByText('12 KB')).toBeInTheDocument()
+  })
+
+  describe('payment years', () => {
+    afterEach(() => vi.useRealTimers())
+
+    const openPaymentYears = async (today: Date) => {
+      vi.useFakeTimers({ toFake: ['Date'], now: today })
+      isSuperAdmin.value = true
+      renderWithQuery(<ImportExportPage />)
+      await userEvent.click(screen.getByLabelText('¿Qué quieres descargar?'))
+      await userEvent.click(screen.getByRole('option', { name: 'Pagos' }))
+      await userEvent.click(screen.getByText('Opciones'))
+      const yearSelect = screen.getByRole('combobox', { name: 'Año' })
+      expect(yearSelect).toHaveTextContent('2026')
+      await userEvent.click(yearSelect)
+      return screen.getAllByRole('option').map((option) => option.textContent)
+    }
+
+    it('adds next year once its season is open', async () => {
+      expect(await openPaymentYears(new Date(2026, 11, 29))).toEqual(['2027', '2026', '2025', '2024', '2023', '2022'])
+    })
+
+    it('starts at the current year before the next season opens', async () => {
+      expect(await openPaymentYears(new Date(2026, 2, 15))).toEqual(['2026', '2025', '2024', '2023', '2022'])
+    })
   })
 })
