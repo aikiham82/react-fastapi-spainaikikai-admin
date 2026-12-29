@@ -11,6 +11,7 @@ import { ClubFilterSelect } from '@/features/clubs/components/ClubFilterSelect';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { EmptyState, ListToolbar, RowActions, ListLoading, ListError } from '@/components/ui/list-controls';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { TextLink } from '@/components/ui/text-link';
 import { usePermissions } from '@/core/hooks/usePermissions';
 import { InsuranceForm } from './InsuranceForm';
 import { RenewLink } from '@/features/annual-payments/components/RenewLink';
@@ -22,6 +23,7 @@ import { useMembersQuery } from '@/features/members/hooks/queries/useMemberQueri
 import { formatCurrency, formatDate, formatDni } from '@/core/utils/format';
 
 const ALL = 'all';
+const CREATED_BY_PAYING = 'Los seguros se crean al pagarlos, también los de miembros nuevos.';
 
 const typeIcon = (type: string): LucideIcon => (type === 'accident' ? HeartPulse : ShieldCheck);
 
@@ -175,7 +177,11 @@ export const InsuranceList = () => {
   if (insuranceList.length === 0 && !hasCriteria) {
     return (
       <>
-        <EmptyState title="Todavía no hay seguros" description="Cuando registres un seguro aparecerá aquí." action={createButton || undefined} />
+        <EmptyState
+          title="Todavía no hay seguros"
+          description={canCreate ? 'Cuando registres un seguro aparecerá aquí.' : CREATED_BY_PAYING}
+          action={createButton || <TextLink to="/payments">Ir a pagar</TextLink>}
+        />
         {dialogs}
       </>
     );
@@ -225,6 +231,15 @@ export const InsuranceList = () => {
         }
         action={createButton || undefined}
       />
+
+      {!canCreate && (
+        <p className="text-sm text-muted-foreground">
+          {CREATED_BY_PAYING}{' '}
+          <TextLink to="/payments" variant="inline" className="font-medium">
+            Ir a pagar
+          </TextLink>
+        </p>
+      )}
 
       {visibleInsurance.length === 0 ? (
         <EmptyState

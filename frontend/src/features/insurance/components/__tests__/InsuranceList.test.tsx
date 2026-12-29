@@ -123,6 +123,36 @@ describe('InsuranceList', () => {
     expect(within(dialog).queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument()
   })
 
+  it('tells a club admin that paying creates the insurance', () => {
+    context.allowed = new Set(['read'])
+    renderWithProviders(<InsuranceList />)
+
+    expect(screen.getByText(/Los seguros se crean al pagarlos, también los de miembros nuevos\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir a pagar' })).toHaveAttribute('href', '/payments')
+  })
+
+  it('tells a club without insurances how to get the first one', () => {
+    context.insuranceList = []
+    context.allowed = new Set(['read'])
+    renderWithProviders(<InsuranceList />)
+
+    expect(screen.getByText('Todavía no hay seguros')).toBeInTheDocument()
+    expect(screen.getByText('Los seguros se crean al pagarlos, también los de miembros nuevos.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir a pagar' })).toHaveAttribute('href', '/payments')
+  })
+
+  it.each([
+    ['with insurances', [insurance]],
+    ['without insurances', []],
+  ])('keeps Nuevo seguro and no payment hint for the super admin %s', (_case, insuranceList) => {
+    context.insuranceList = insuranceList
+    renderWithProviders(<InsuranceList />)
+
+    expect(screen.getByRole('button', { name: 'Nuevo seguro' })).toBeInTheDocument()
+    expect(screen.queryByText(/se crean al pagarlos/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ir a pagar' })).not.toBeInTheDocument()
+  })
+
   it('asks for confirmation before deleting', async () => {
     renderWithProviders(<InsuranceList />)
 
