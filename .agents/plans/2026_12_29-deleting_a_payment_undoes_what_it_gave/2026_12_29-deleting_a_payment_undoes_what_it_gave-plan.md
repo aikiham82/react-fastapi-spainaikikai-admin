@@ -17,7 +17,7 @@ implemented_by:
       version: "5.6"
       reasoning_effort: "low"
 last_implementation_at: "2026-12-29T10:00:00Z"
-has_completed_all_phases: false
+has_completed_all_phases: true
 ---
 
 # Deleting a payment undoes what it gave
@@ -83,14 +83,14 @@ What was granted is taken back **before** the line is deleted, so a failure half
 
 ## Phase 2: only the federation writes insurances by hand
 
-- [ ] Tests: a club admin gets `403` on create, edit and delete, and still reads its own
-- [ ] `require_super_admin` on the three routes
-- [ ] The club admin loses `create` and `update` on `insurance` in `usePermissions`, with tests; "Renovar" stays
-- [ ] `docs/domain/roles-and-permissions.md`
-- [ ] Verify typechecking, linting and tests. Fix issues if any
-- [ ] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval
+- [x] Tests: a club admin gets `403` on create, edit and delete, and still reads its own
+- [x] `require_super_admin` on the three routes
+- [x] The club admin loses `create` and `update` on `insurance` in `usePermissions`, with tests; "Renovar" stays
+- [x] `docs/domain/roles-and-permissions.md`
+- [x] Verify typechecking, linting and tests. Fix issues if any
+- [x] STOP. Present the changes and suggest commit messages. Do not continue without explicit approval
 
 ## Next step
-Implement Phase 2.
+All phases are complete.
 
-Phase 1 done with [Codely](https://codely.com) AI tooling. ↩️ < 🧾
+Both holes closed with [Codely](https://codely.com) AI tooling. 🔐 < ↩️ < 🧾
